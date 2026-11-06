@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- ARTIFACT-START -->
+<title>Nieskończone kółko i krzyżyk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kółko i krzyżyk">
+<meta name="theme-color" content="#f6f7f2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Layout: one-screen app — thin header, endless squared-paper canvas, bottom toolbar; sheet slides up for a new game. */
+:root {
+  --paper: #f6f7f2;        /* zeszyt w kratkę */
+  --grid: #cbd8e4;
+  --dead: #e7e8e1;
+  --bar: #fdfdfb;
+  --line: #dde2e6;
+  --fg: #1c2430;
+  --muted: #5f6a79;
+  --ink-x: #1d4fbf;        /* niebieski długopis */
+  --ink-o: #c42f2b;        /* czerwony długopis */
+  --last: rgba(29, 79, 191, 0.10);
+  --shadow: 0 -8px 30px rgba(28, 36, 48, 0.12);
+  --font-hand: "Kalam", "Bradley Hand", "Segoe Print", cursive;
+  --font-ui: "Atkinson Hyperlegible", -apple-system, "Segoe UI", system-ui, sans-serif;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #131922; --grid: #253141; --dead: #0d1118; --bar: #181f29; --line: #28323f;
+    --fg: #e6ebf2; --muted: #93a0b2; --ink-x: #7aa2ff; --ink-o: #ff6e66;
+    --last: rgba(122, 162, 255, 0.14); --shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #131922; --grid: #253141; --dead: #0d1118; --bar: #181f29; --line: #28323f;
+  --fg: #e6ebf2; --muted: #93a0b2; --ink-x: #7aa2ff; --ink-o: #ff6e66;
+  --last: rgba(122, 162, 255, 0.14); --shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; box-sizing: border-box; }
+body {
+  height: 100%; margin: 0; overflow: hidden;
+  background: var(--bar); color: var(--fg);
+  font-family: var(--font-ui); font-size: 15px;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+#app { height: 100%; display: flex; flex-direction: column; }
+.bar {
+  display: flex; align-items: center; gap: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--bar);
+}
+.top { padding-block: 10px; border-bottom: 1px solid var(--line); justify-content: space-between; }
+.brand { display: flex; flex-direction: column; min-width: 0; }
+.brand h1 { margin: 0; font-family: var(--font-hand); font-weight: 700; font-size: 22px; line-height: 1.1; }
+.brand .sub { font-size: 12px; color: var(--muted); letter-spacing: 0.02em; }
+.status {
+  font-family: var(--font-hand); font-size: 20px; line-height: 1.15; text-align: right;
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.status .sx, .status .so { font-family: var(--font-ui); font-size: 0.8em; font-weight: 700; }
+.status .sx { color: var(--ink-x); }
+.status .so { color: var(--ink-o); }
+.thinking::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(4) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+#stage { position: relative; flex: 1; min-height: 0; background: var(--paper); overflow: hidden; touch-action: none; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.hint {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  background: var(--bar); color: var(--muted); border: 1px solid var(--line);
+  padding: 7px 12px; border-radius: 999px; font-size: 13px; white-space: nowrap;
+  pointer-events: none; transition: opacity .4s;
+}
+.toast {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%);
+  max-width: calc(100% - 32px); text-align: center;
+  background: var(--fg); color: var(--paper); padding: 9px 14px; border-radius: 10px;
+  font-size: 14px; pointer-events: none; opacity: 0; transition: opacity .25s;
+}
+.toast.show { opacity: 1; }
+.result {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  background: var(--bar); border: 1px solid var(--line); border-radius: 16px;
+  padding: 10px 12px 10px 18px; box-shadow: var(--shadow); width: max-content; max-width: calc(100% - 32px);
+}
+.result b { font-family: var(--font-hand); font-size: 24px; white-space: nowrap; }
+.bottom { padding-block: 8px; border-top: 1px solid var(--line); justify-content: space-between; }
+button {
+  font: inherit; color: inherit; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bar); border-radius: 12px;
+  padding: 10px 14px; min-height: 44px;
+}
+button:focus-visible, input:focus-visible + span { outline: 2px solid var(--ink-x); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: default; }
+.tool { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; padding: 4px 6px; flex: 1; font-size: 12px; color: var(--muted); }
+.tool svg { width: 24px; height: 24px; stroke: var(--fg); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.primary { background: var(--ink-x); color: var(--bar); border-color: var(--ink-x); font-weight: 700; }
+
+/* Arkusz nowej gry */
+.scrim { position: fixed; inset: 0; background: rgba(10, 14, 20, 0.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+.sheet {
+  width: 100%; max-width: 520px; max-height: 92%; overflow-y: auto;
+  background: var(--bar); border-radius: 20px 20px 0 0; box-shadow: var(--shadow);
+  padding-top: 18px;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px;
+}
+.sheet h2 { margin: 0; font-family: var(--font-hand); font-size: 28px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.seg.two { grid-template-columns: repeat(2, 1fr); }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 52px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 12px;
+  text-align: center; font-weight: 700; font-size: 14px; cursor: pointer;
+}
+.seg span small { font-weight: 400; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.seg input:checked + span { border-color: var(--ink-x); background: var(--last); color: var(--ink-x); }
+.desc { font-size: 13px; color: var(--muted); min-height: 1.3em; margin: 0; }
+.check { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.check input { width: 22px; height: 22px; accent-color: var(--ink-x); }
+.rules { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0; border-left: 3px solid var(--grid); padding-left: 10px; }
+.actions { display: flex; gap: 10px; }
+.actions button { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .thinking::after { animation: none; content: "…"; } }
+</style>
+<!-- HEAD-END -->
+</head>
+<body>
+<div id="app">
+  <header class="bar top">
+    <div class="brand">
+      <h1>Kółko i krzyżyk</h1>
+      <span class="sub" id="sub">Średni · Ty 0 : 0 Komputer</span>
+    </div>
+    <div class="status" id="status" aria-live="polite">Twój ruch</div>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv" aria-label="Plansza gry"></canvas>
+    <div class="hint" id="hint">Przeciągnij, aby przesunąć · dwa palce: zoom</div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="result" id="result" hidden>
+      <b id="resultText">Wygrana!</b>
+      <button class="primary" id="btnAgain">Jeszcze raz</button>
+    </div>
+  </main>
+
+  <nav class="bar bottom">
+    <button class="tool" id="btnNew" aria-label="Nowa gra">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nowa gra
+    </button>
+    <button class="tool" id="btnUndo" aria-label="Cofnij ruch">
+      <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Cofnij
+    </button>
+    <button class="tool" id="btnCenter" aria-label="Pokaż całą grę">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Środek
+    </button>
+    <button class="tool" id="btnZoomOut" aria-label="Oddal">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M21 21l-5-5"/></svg>Oddal
+    </button>
+    <button class="tool" id="btnZoomIn" aria-label="Przybliż">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M21 21l-5-5"/></svg>Przybliż
+    </button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim" hidden>
+  <form class="sheet" id="sheet">
+    <h2>Nowa gra</h2>
+    <div class="field">
+      <span class="label">Poziom trudności</span>
+      <div class="seg" id="levels">
+        <label><input type="radio" name="level" id="lv-easy" value="easy"><span>Łatwy<small id="st-easy">0 : 0</small></span></label>
+        <label><input type="radio" name="level" id="lv-medium" value="medium"><span>Średni<small id="st-medium">0 : 0</small></span></label>
+        <label><input type="radio" name="level" id="lv-hard" value="hard"><span>Trudny<small id="st-hard">0 : 0</small></span></label>
+        <label><input type="radio" name="level" id="lv-master" value="master"><span>Mistrz<small id="st-master">0 : 0</small></span></label>
+      </div>
+      <p class="desc" id="levelDesc"></p>
+    </div>
+    <div class="field">
+      <span class="label">Zaczyna</span>
+      <div class="seg two">
+        <label><input type="radio" name="first" id="first-human" value="human"><span>Ty <small>grasz ✕</small></span></label>
+        <label><input type="radio" name="first" id="first-ai" value="ai"><span>Komputer <small>gra ◯</small></span></label>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="confirm"> Potwierdzaj ruch drugim stuknięciem</label>
+    <p class="rules">Wygrywa pięć znaków w jednej linii: poziomo, pionowo lub po skosie. Plansza nie ma końca, ale nowy znak można postawić najwyżej 5 kratek od któregoś znaku, który już stoi. Pole poza zasięgiem jest przyciemnione. Pierwszy ruch jest dowolny.</p>
+    <div class="actions">
+      <button type="button" id="btnCancel">Anuluj</button>
+      <button type="submit" class="primary" id="btnStart">Zagraj</button>
+    </div>
+  </form>
+</div>
+
+<script>
+// ENGINE-START
+function engineFactory() {
+  const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  const OFF = 32768, M = 65536;
+  const K = (x, y) => (x + OFF) * M + (y + OFF);
+  const DEAD = 0, ONE = 1, TWO = 2, OPEN2 = 3, THREE = 4, OPEN3 = 5, FOUR = 6, OPEN4 = 7, FIVE = 8;
+  const SC = [0, 4, 20, 100, 200, 2000, 2600, 100000, 10000000];
+  const FIVEV = 10000000, WINNING = 100000, WIN = 1e9, MAXPLY = 16;
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+  let board = new Map();
+  let stones = [];
+  let deadline = Infinity;
+  const c = new Int8Array(11);
+
+  function get(x, y) { return board.get(K(x, y)) || 0; }
+  function put(x, y, p) { board.set(K(x, y), p); stones.push(x, y); }
+  function remove(x, y) { board.delete(K(x, y)); stones.length -= 2; }
+
+  function runLen() {
+    let l = 0; while (l < 5 && c[4 - l] === 1) l++;
+    let r = 0; while (r < 5 && c[6 + r] === 1) r++;
+    return [l, r];
+  }
+
+  function lineCat(x, y, dx, dy, p) {
+    for (let i = -5; i <= 5; i++) {
+      if (i === 0) { c[5] = 1; continue; }
+      const v = get(x + i * dx, y + i * dy);
+      c[i + 5] = v === 0 ? 0 : (v === p ? 1 : 2);
+    }
+    let [l, r] = runLen();
+    const len = l + r + 1;
+    if (len >= 5) return FIVE;
+    if (len === 4) {
+      const le = c[4 - l], re = c[6 + r];
+      if (le === 0 && re === 0) return OPEN4;
+      if (le === 0 || re === 0) return FOUR;
+    }
+    let n4 = 0, n2 = 0, max = 0;
+    for (let s = 1; s <= 5; s++) {
+      let cnt = 0, blocked = false;
+      for (let j = s; j < s + 5; j++) {
+        if (c[j] === 2) { blocked = true; break; }
+        if (c[j] === 1) cnt++;
+      }
+      if (blocked) continue;
+      if (cnt === 4) n4++;
+      if (cnt === 2) n2++;
+      if (cnt > max) max = cnt;
+    }
+    if (n4 > 0) return FOUR;
+    if (max === 3) {
+      for (let e = 1; e <= 9; e++) {
+        if (c[e] !== 0) continue;
+        c[e] = 1;
+        const [l2, r2] = runLen();
+        const ok = l2 + r2 + 1 === 4 && 4 - l2 >= 0 && 6 + r2 <= 10 && c[4 - l2] === 0 && c[6 + r2] === 0;
+        c[e] = 0;
+        if (ok) return OPEN3;
+      }
+      return THREE;
+    }
+    if (max === 2) return n2 >= 3 ? OPEN2 : TWO;
+    if (max === 1) return ONE;
+    return DEAD;
+  }
+
+  function cellScore(x, y, p) {
+    let s = 0, f4 = 0, o4 = 0, o3 = 0;
+    for (const [dx, dy] of DIRS) {
+      const cat = lineCat(x, y, dx, dy, p);
+      if (cat === FIVE) return FIVEV;
+      s += SC[cat];
+      if (cat === OPEN4) o4++;
+      else if (cat === FOUR) f4++;
+      else if (cat === OPEN3) o3++;
+    }
+    if (o4 || f4 >= 2) s += 200000;
+    else if (f4 && o3) s += 50000;
+    else if (o3 >= 2) s += 15000;
+    return s;
+  }
+
+  function candidates() {
+    const seen = new Set(), out = [];
+    for (let i = 0; i < stones.length; i += 2) {
+      const sx = stones[i], sy = stones[i + 1];
+      for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+        const x = sx + dx, y = sy + dy, k = K(x, y);
+        if (seen.has(k) || board.has(k)) continue;
+        seen.add(k); out.push(x, y);
+      }
+    }
+    return out;
+  }
+
+  function scored(p, dw) {
+    const opp = 3 - p, cs = candidates(), list = [];
+    for (let i = 0; i < cs.length; i += 2) {
+      const x = cs[i], y = cs[i + 1];
+      const a = cellScore(x, y, p), d = cellScore(x, y, opp);
+      list.push({ x, y, a, d, g: a + d * dw });
+    }
+    list.sort((m, n) => n.g - m.g);
+    return list;
+  }
+
+  function negamax(depth, p, alpha, beta, ply, Ks) {
+    const list = scored(p, 0.9);
+    if (!list.length) return 0;
+    let maxA = 0, maxD = 0;
+    const forced = [];
+    for (const m of list) {
+      if (m.a > maxA) maxA = m.a;
+      if (m.d > maxD) maxD = m.d;
+      if (m.d >= FIVEV) forced.push(m);
+    }
+    if (maxA >= FIVEV) return WIN - ply;
+    if (forced.length >= 2) return -(WIN - ply - 1);
+    const late = now() > deadline;
+    if (depth <= 0 || late) {
+      if (forced.length === 1 && ply < MAXPLY && !late) {
+        const m = forced[0];
+        put(m.x, m.y, p);
+        const v = -negamax(0, 3 - p, -beta, -alpha, ply + 1, Ks);
+        remove(m.x, m.y);
+        return v;
+      }
+      if (maxA >= WINNING && forced.length === 0) return 500000 - ply * 100;
+      return maxA - 0.7 * maxD;
+    }
+    const moves = forced.length ? forced : list.slice(0, Ks[Math.min(ply, Ks.length - 1)]);
+    let best = -Infinity;
+    for (const m of moves) {
+      put(m.x, m.y, p);
+      const v = -negamax(depth - 1, 3 - p, -beta, -alpha, ply + 1, Ks);
+      remove(m.x, m.y);
+      if (v > best) best = v;
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+
+  function pickWeighted(arr, weights) {
+    let tot = 0; for (const w of weights) tot += w;
+    let r = Math.random() * tot;
+    for (let i = 0; i < arr.length; i++) { r -= weights[i]; if (r <= 0) return arr[i]; }
+    return arr[arr.length - 1];
+  }
+
+  function chooseMove(st, ai, level) {
+    board = new Map(); stones = [];
+    for (const [x, y, p] of st) put(x, y, p);
+    if (!stones.length) return { x: 0, y: 0 };
+    const opp = 3 - ai;
+
+    if (level === 'easy') {
+      const list = scored(ai, 0.45);
+      const win = list.find(m => m.a >= FIVEV);
+      if (win) return win;
+      const block = list.find(m => m.d >= FIVEV);
+      if (block && Math.random() < 0.7) return block;
+      const pool = list.slice(0, 7);
+      return pickWeighted(pool, pool.map((m, i) => 1 / (i + 1)));
+    }
+
+    const list = scored(ai, 0.95);
+    const win = list.find(m => m.a >= FIVEV);
+    if (win) return win;
+    const forced = list.filter(m => m.d >= FIVEV);
+    if (forced.length) return forced.sort((m, n) => n.a - m.a)[0];
+
+    if (level === 'medium') {
+      const strong = list.filter(m => m.a >= WINNING);
+      if (strong.length) return strong.sort((m, n) => n.a - m.a)[0];
+      const top = list.filter(m => m.g >= list[0].g * 0.9).slice(0, 3);
+      return top[Math.floor(Math.random() * top.length)];
+    }
+
+    const cfg = level === 'hard'
+      ? { depth: 4, Ks: [10, 8, 6, 5], time: 1500 }
+      : { depth: 5, Ks: [14, 10, 8, 6, 5], time: 3000 };
+    deadline = now() + cfg.time;
+    let best = list[0];
+    const roots = list.slice(0, cfg.Ks[0]);
+    for (let depth = 2; depth <= cfg.depth; depth++) {
+      let iterBest = null, bv = -Infinity, alpha = -Infinity;
+      for (const m of roots) {
+        put(m.x, m.y, ai);
+        const v = -negamax(depth - 1, opp, -Infinity, -alpha, 1, cfg.Ks);
+        remove(m.x, m.y);
+        if (now() > deadline) break;
+        if (v > bv) { bv = v; iterBest = m; }
+        if (v > alpha) alpha = v;
+      }
+      if (now() > deadline) break;
+      best = iterBest || best;
+      if (bv >= WIN - 100) break;
+      roots.sort((m, n) => (n === best) - (m === best));
+    }
+    deadline = Infinity;
+    return { x: best.x, y: best.y };
+  }
+
+  return { chooseMove };
+}
+// ENGINE-END
+
+(function () {
+  const HUMAN = 1, AI = 2, REACH = 5;
+  const LEVELS = {
+    easy: { name: 'Łatwy', desc: 'Gra luźno i potrafi przeoczyć Twoją czwórkę.' },
+    medium: { name: 'Średni', desc: 'Zawsze broni się przed oczywistym zagrożeniem, ale nie planuje.' },
+    hard: { name: 'Trudny', desc: 'Liczy trzy ruchy naprzód i szuka podwójnych zagrożeń.' },
+    master: { name: 'Mistrz', desc: 'Liczy pięć ruchów naprzód. Myśli do kilku sekund.' }
+  };
+
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
+
+  let settings = { level: 'medium', first: 'human', confirm: false };
+  let stats = { easy: [0, 0], medium: [0, 0], hard: [0, 0], master: [0, 0] };
+  let moves = [];
+  let board = new Map();
+  let allowed = new Set();
+  let over = null;
+  let thinking = false;
+  let gameId = 0;
+  let pending = null;
+  let anim = null;
+  let cam = { x: 0, y: 0, s: 34 };
+  let W = 0, H = 0, dpr = 1;
+  let colors = {};
+
+  const key = (x, y) => x + ',' + y;
+
+  // ---------- pamięć ----------
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem('kk5-settings') || 'null');
+      if (s) settings = Object.assign(settings, s);
+      const t = JSON.parse(localStorage.getItem('kk5-stats') || 'null');
+      if (t) stats = Object.assign(stats, t);
+      const g = JSON.parse(localStorage.getItem('kk5-game') || 'null');
+      if (g && Array.isArray(g.moves)) return g;
+    } catch (e) {}
+    return null;
+  }
+  function save() {
+    try {
+      localStorage.setItem('kk5-settings', JSON.stringify(settings));
+      localStorage.setItem('kk5-stats', JSON.stringify(stats));
+      localStorage.setItem('kk5-game', JSON.stringify({ moves: moves.map(m => [m.x, m.y, m.p]), level: settings.level, first: settings.first }));
+    } catch (e) {}
+  }
+
+  // ---------- silnik w tle ----------
+  let worker = null, reqId = 0;
+  const waiters = new Map();
+  let localEngine = null;
+  function runLocal(args) {
+    localEngine = localEngine || engineFactory();
+    return localEngine.chooseMove(args.stones, args.ai, args.level);
+  }
+  try {
+    const src = 'const E=(' + engineFactory.toString() + ')();onmessage=function(e){var d=e.data;postMessage({id:d.id,move:E.chooseMove(d.stones,d.ai,d.level)});};';
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    worker = new Worker(url);
+    worker.onmessage = e => {
+      const w = waiters.get(e.data.id);
+      if (w) { waiters.delete(e.data.id); w.res(e.data.move); }
+    };
+    worker.onerror = () => {
+      worker = null;
+      for (const [id, w] of waiters) { waiters.delete(id); w.res(runLocal(w.args)); }
+    };
+  } catch (e) { worker = null; }
+
+  function requestAI(args) {
+    return new Promise(res => {
+      if (worker) {
+        const id = ++reqId;
+        waiters.set(id, { res, args });
+        worker.postMessage(Object.assign({ id }, args));
+      } else {
+        setTimeout(() => res(runLocal(args)), 30);
+      }
+    });
+  }
+
+  // ---------- logika gry ----------
+  function rebuild() {
+    board.clear(); allowed.clear();
+    for (const m of moves) addStone(m);
+  }
+  function addStone(m) {
+    board.set(key(m.x, m.y), m.p);
+    for (let dx = -REACH; dx <= REACH; dx++)
+      for (let dy = -REACH; dy <= REACH; dy++) allowed.add(key(m.x + dx, m.y + dy));
+  }
+  function isLegal(x, y) {
+    if (board.has(key(x, y))) return false;
+    return moves.length === 0 || allowed.has(key(x, y));
+  }
+  function nextPlayer() {
+    if (!moves.length) return settings.first === 'ai' ? AI : HUMAN;
+    return moves[moves.length - 1].p === HUMAN ? AI : HUMAN;
+  }
+  function winLine(x, y, p) {
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+      const line = [[x, y]];
+      for (let i = 1; board.get(key(x + dx * i, y + dy * i)) === p; i++) line.push([x + dx * i, y + dy * i]);
+      for (let i = 1; board.get(key(x - dx * i, y - dy * i)) === p; i++) line.unshift([x - dx * i, y - dy * i]);
+      if (line.length >= 5) return line;
+    }
+    return null;
+  }
+
+  function place(x, y, p) {
+    const m = { x, y, p };
+    moves.push(m); addStone(m);
+    pending = null;
+    anim = { x, y, t: performance.now() };
+    const line = winLine(x, y, p);
+    if (line) {
+      over = { winner: p, line, t: performance.now() };
+      stats[settings.level][p === HUMAN ? 0 : 1]++;
+    }
+    save();
+    updateUI();
+    requestDraw();
+  }
+
+  function humanTap(x, y) {
+    if (over || thinking || nextPlayer() !== HUMAN) return;
+    if (!isLegal(x, y)) {
+      if (board.has(key(x, y))) return;
+      toast('Za daleko. Postaw znak najwyżej 5 kratek od innego znaku.');
+      return;
+    }
+    if (settings.confirm && !(pending && pending.x === x && pending.y === y)) {
+      pending = { x, y }; requestDraw(); return;
+    }
+    place(x, y, HUMAN);
+    if (!over) aiTurn();
+  }
+
+  function aiTurn() {
+    thinking = true;
+    const myGame = gameId;
+    updateUI();
+    const t0 = performance.now();
+    requestAI({ stones: moves.map(m => [m.x, m.y, m.p]), ai: AI, level: settings.level }).then(mv => {
+      const wait = Math.max(0, 380 - (performance.now() - t0));
+      setTimeout(() => {
+        if (myGame !== gameId) return;
+        thinking = false;
+        place(mv.x, mv.y, AI);
+        ensureVisible(mv.x, mv.y);
+      }, wait);
+    });
+  }
+
+  function newGame() {
+    gameId++;
+    moves = []; over = null; thinking = false; pending = null; anim = null;
+    rebuild();
+    cam = { x: 0, y: 0, s: cam.s || 34 };
+    save(); updateUI(); requestDraw();
+    if (nextPlayer() === AI) aiTurn();
+  }
+
+  function undo() {
+    if (thinking || !moves.length) return;
+    gameId++;
+    let i = moves.length - 1;
+    while (i >= 0 && moves[i].p !== HUMAN) i--;
+    if (i < 0) return;
+    moves = moves.slice(0, i);
+    over = null; pending = null; anim = null;
+    rebuild(); save(); updateUI(); requestDraw();
+    if (nextPlayer() === AI) aiTurn();
+  }
+
+  // ---------- interfejs ----------
+  function updateUI() {
+    const lv = LEVELS[settings.level];
+    const st = stats[settings.level];
+    $('sub').textContent = lv.name + ' · Ty ' + st[0] + ' : ' + st[1] + ' Komputer';
+    const s = $('status');
+    s.classList.toggle('thinking', thinking);
+    if (over) {
+      s.innerHTML = over.winner === HUMAN ? 'Wygrana <span class="sx">✕</span>' : 'Komputer wygrał <span class="so">O</span>';
+    } else if (thinking) {
+      s.innerHTML = 'Komputer myśli';
+    } else {
+      s.innerHTML = 'Twój ruch <span class="sx">✕</span>';
+    }
+    $('result').hidden = !over;
+    if (over) $('resultText').textContent = over.winner === HUMAN ? 'Wygrana!' : 'Przegrana';
+    $('btnUndo').disabled = thinking || !moves.some(m => m.p === HUMAN);
+  }
+
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  function openSheet() {
+    $('lv-' + settings.level).checked = true;
+    $('first-' + settings.first).checked = true;
+    $('confirm').checked = settings.confirm;
+    for (const k in stats) $('st-' + k).textContent = stats[k][0] + ' : ' + stats[k][1];
+    $('levelDesc').textContent = LEVELS[settings.level].desc;
+    $('scrim').hidden = false;
+  }
+  function closeSheet() { $('scrim').hidden = true; }
+
+  $('levels').addEventListener('change', e => { $('levelDesc').textContent = LEVELS[e.target.value].desc; });
+  $('sheet').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = new FormData($('sheet'));
+    settings.level = f.get('level') || 'medium';
+    settings.first = f.get('first') || 'human';
+    settings.confirm = $('confirm').checked;
+    closeSheet(); newGame();
+  });
+  $('btnCancel').addEventListener('click', closeSheet);
+  $('scrim').addEventListener('click', e => { if (e.target === $('scrim')) closeSheet(); });
+  $('btnNew').addEventListener('click', openSheet);
+  $('btnAgain').addEventListener('click', newGame);
+  $('btnUndo').addEventListener('click', undo);
+  $('btnCenter').addEventListener('click', () => fitView(true));
+  $('btnZoomIn').addEventListener('click', () => zoomAt(W / 2, H / 2, 1.25, true));
+  $('btnZoomOut').addEventListener('click', () => zoomAt(W / 2, H / 2, 0.8, true));
+
+  // ---------- kamera ----------
+  const MIN_S = 12, MAX_S = 90;
+  const clampS = s => Math.max(MIN_S, Math.min(MAX_S, s));
+  const toWorld = (sx, sy) => ({ x: (sx - W / 2) / cam.s + cam.x, y: (sy - H / 2) / cam.s + cam.y });
+  const toScreen = (x, y) => ({ x: (x - cam.x) * cam.s + W / 2, y: (y - cam.y) * cam.s + H / 2 });
+
+  let camAnim = null;
+  function animateCam(target) {
+    camAnim = { from: Object.assign({}, cam), to: target, t: performance.now() };
+    requestDraw();
+  }
+  function zoomAt(sx, sy, f, smooth) {
+    const w = toWorld(sx, sy);
+    const s = clampS(cam.s * f);
+    const target = { s, x: w.x - (sx - W / 2) / s, y: w.y - (sy - H / 2) / s };
+    if (smooth) animateCam(target); else { cam = target; requestDraw(); }
+  }
+  function fitView(smooth) {
+    if (!moves.length) { animateCam({ x: 0, y: 0, s: 34 }); return; }
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const m of moves) { x0 = Math.min(x0, m.x); x1 = Math.max(x1, m.x); y0 = Math.min(y0, m.y); y1 = Math.max(y1, m.y); }
+    const s = clampS(Math.min(44, W / (x1 - x0 + 4), H / (y1 - y0 + 4)));
+    const target = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s };
+    if (smooth) animateCam(target); else { cam = target; requestDraw(); }
+  }
+  function ensureVisible(x, y) {
+    const p = toScreen(x, y), m = cam.s * 1.5;
+    if (p.x < m || p.x > W - m || p.y < m || p.y > H - m) {
+      animateCam({ x, y, s: cam.s });
+    }
+  }
+
+  // ---------- dotyk ----------
+  const pts = new Map();
+  let g = null;
+  function local(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function hideHint() { $('hint').style.opacity = '0'; }
+
+  cv.addEventListener('pointerdown', e => {
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    pts.set(e.pointerId, local(e));
+    camAnim = null;
+    if (pts.size === 1) {
+      const p = local(e);
+      g = { type: 'tap', sx: p.x, sy: p.y, cx: cam.x, cy: cam.y };
+    } else if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      g = { type: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: cam.s, w: toWorld(mid.x, mid.y) };
+      hideHint();
+    }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !g) return;
+    const p = local(e);
+    pts.set(e.pointerId, p);
+    if ((g.type === 'tap' || g.type === 'pan') && pts.size === 1) {
+      const dx = p.x - g.sx, dy = p.y - g.sy;
+      if (g.type === 'tap' && Math.hypot(dx, dy) > 9) { g.type = 'pan'; hideHint(); }
+      if (g.type === 'pan') { cam.x = g.cx - dx / cam.s; cam.y = g.cy - dy / cam.s; requestDraw(); }
+    } else if (g.type === 'pinch' && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const s = clampS(g.s * Math.hypot(a.x - b.x, a.y - b.y) / g.d);
+      cam.s = s; cam.x = g.w.x - (mid.x - W / 2) / s; cam.y = g.w.y - (mid.y - H / 2) / s;
+      requestDraw();
+    }
+  });
+  function endPointer(e) {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (g && g.type === 'tap' && pts.size === 0 && e.type === 'pointerup') {
+      const w = toWorld(g.sx, g.sy);
+      humanTap(Math.round(w.x), Math.round(w.y));
+    }
+    if (pts.size === 0) g = null;
+    else if (g && g.type === 'pinch') g = { type: 'none' };
+  }
+  cv.addEventListener('pointerup', endPointer);
+  cv.addEventListener('pointercancel', endPointer);
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    const p = local(e);
+    zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015), false);
+  }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('dblclick', e => e.preventDefault());
+
+  // ---------- rysowanie ----------
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement);
+    for (const n of ['paper', 'grid', 'dead', 'ink-x', 'ink-o', 'last', 'fg']) colors[n] = cs.getPropertyValue('--' + n).trim();
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    W = stage.clientWidth; H = stage.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    requestDraw();
+  }
+
+  let raf = 0;
+  function requestDraw() { if (!raf) raf = requestAnimationFrame(frame); }
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function frame(t) {
+    raf = 0;
+    let more = false;
+    if (camAnim) {
+      const k = reduced ? 1 : Math.min(1, (t - camAnim.t) / 320);
+      const e = ease(k), a = camAnim.from, b = camAnim.to;
+      cam = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, s: a.s + (b.s - a.s) * e };
+      if (k < 1) more = true; else camAnim = null;
+    }
+    draw(t);
+    if (anim && t - anim.t < 260) more = true;
+    if (over && t - over.t < 600) more = true;
+    if (more) requestDraw();
+  }
+
+  function drawX(cx, cy, s, prog, alpha) {
+    const r = s * 0.27;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = colors['ink-x'];
+    ctx.lineWidth = Math.max(2, s * 0.1);
+    ctx.lineCap = 'round';
+    const p1 = Math.min(1, prog * 2), p2 = Math.max(0, prog * 2 - 1);
+    ctx.beginPath();
+    ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx - r + 2 * r * p1, cy - r + 2 * r * p1);
+    if (p2 > 0) { ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx + r - 2 * r * p2, cy - r + 2 * r * p2); }
+    ctx.stroke();
+    ctx.restore();
+  }
+  function drawO(cx, cy, s, prog, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = colors['ink-o'];
+    ctx.lineWidth = Math.max(2, s * 0.1);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(t) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const s = cam.s;
+    ctx.fillStyle = colors.paper;
+    ctx.fillRect(0, 0, W, H);
+
+    const tl = toWorld(0, 0), br = toWorld(W, H);
+    const x0 = Math.floor(tl.x) - 1, x1 = Math.ceil(br.x) + 1;
+    const y0 = Math.floor(tl.y) - 1, y1 = Math.ceil(br.y) + 1;
+
+    // pola poza zasięgiem
+    if (moves.length && !over) {
+      ctx.fillStyle = colors.dead;
+      for (let y = y0; y <= y1; y++) {
+        let runStart = null;
+        for (let x = x0; x <= x1 + 1; x++) {
+          const out = x <= x1 && !allowed.has(key(x, y));
+          if (out && runStart === null) runStart = x;
+          if (!out && runStart !== null) {
+            const p = toScreen(runStart - 0.5, y - 0.5);
+            ctx.fillRect(p.x, p.y, (x - runStart) * s + 0.5, s + 0.5);
+            runStart = null;
+          }
+        }
+      }
+    }
+
+    // kratka
+    ctx.strokeStyle = colors.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x++) { const sx = Math.round(toScreen(x - 0.5, 0).x) + 0.5; ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
+    for (let y = y0; y <= y1; y++) { const sy = Math.round(toScreen(0, y - 0.5).y) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
+    ctx.stroke();
+
+    // ostatni ruch
+    const last = moves[moves.length - 1];
+    if (last && !over) {
+      const p = toScreen(last.x - 0.5, last.y - 0.5);
+      ctx.fillStyle = colors.last;
+      ctx.fillRect(p.x + 1, p.y + 1, s - 1, s - 1);
+    }
+
+    // znaki
+    for (const m of moves) {
+      if (m.x < x0 || m.x > x1 || m.y < y0 || m.y > y1) continue;
+      const p = toScreen(m.x, m.y);
+      let prog = 1;
+      if (anim && anim.x === m.x && anim.y === m.y && !reduced) prog = ease(Math.min(1, (t - anim.t) / 240));
+      if (m.p === HUMAN) drawX(p.x, p.y, s, prog, 1); else drawO(p.x, p.y, s, prog, 1);
+    }
+
+    // podgląd przy potwierdzaniu
+    if (pending) {
+      const p = toScreen(pending.x, pending.y);
+      drawX(p.x, p.y, s, 1, 0.35);
+      ctx.strokeStyle = colors['ink-x'];
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(p.x - s / 2 + 2, p.y - s / 2 + 2, s - 4, s - 4);
+      ctx.setLineDash([]);
+    }
+
+    // linia wygranej
+    if (over) {
+      const a = over.line[0], b = over.line[over.line.length - 1];
+      const pa = toScreen(a[0], a[1]), pb = toScreen(b[0], b[1]);
+      const k = reduced ? 1 : ease(Math.min(1, (t - over.t) / 500));
+      const dx = pb.x - pa.x, dy = pb.y - pa.y, len = Math.hypot(dx, dy) || 1;
+      const ext = s * 0.45;
+      const sx = pa.x - dx / len * ext, sy = pa.y - dy / len * ext;
+      const ex = pb.x + dx / len * ext, ey = pb.y + dy / len * ext;
+      ctx.save();
+      ctx.strokeStyle = over.winner === HUMAN ? colors['ink-x'] : colors['ink-o'];
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = Math.max(3, s * 0.13);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + (ex - sx) * k, sy + (ey - sy) * k);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // ---------- start ----------
+  function start(data) {
+    readColors();
+    const saved = (data && data.moves) ? data : load();
+    if (data && data.settings) settings = Object.assign(settings, data.settings);
+    if (data && data.stats) stats = Object.assign(stats, data.stats);
+    resize();
+    if (saved && saved.moves && saved.moves.length) {
+      if (saved.level) settings.level = saved.level;
+      if (saved.first) settings.first = saved.first;
+      moves = saved.moves.map(m => Array.isArray(m) ? { x: m[0], y: m[1], p: m[2] } : m);
+      rebuild();
+      const lastM = moves[moves.length - 1];
+      const line = winLine(lastM.x, lastM.y, lastM.p);
+      if (line) over = { winner: lastM.p, line, t: 0 };
+      fitView(false);
+      updateUI(); requestDraw();
+      if (!over && nextPlayer() === AI) aiTurn();
+    } else {
+      updateUI();
+      newGame();
+    }
+    if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
+      window.claude.hot.snapshot(() => ({ moves: moves.map(m => [m.x, m.y, m.p]), level: settings.level, first: settings.first, settings, stats }));
+    }
+  }
+
+  new ResizeObserver(resize).observe(stage);
+  const mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
+  if (mq && mq.addEventListener) mq.addEventListener('change', () => { readColors(); requestDraw(); });
+  new MutationObserver(() => { readColors(); requestDraw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
