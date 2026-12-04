@@ -113,6 +113,13 @@ select{width:100%;background:#11141a;border:1px solid var(--line);color:var(--tx
 .tr button.on{background:var(--warn);color:#111;border-color:var(--warn)}
 .score{display:flex;gap:10px;font-size:13px;color:var(--mut)}
 .score b{color:var(--txt)}
+.ag{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:6px;cursor:pointer}
+.ag.on{border-color:var(--acc);background:#2a2714}
+.ag svg{flex:none}.ag b{font-size:14px}
+.ag code{display:block;font:600 13px ui-monospace,Menlo,monospace;color:var(--acc);margin-top:3px;word-break:break-word}
+#bMini{position:absolute;top:8px;right:8px;z-index:2;padding:5px 9px;font-size:17px;background:#1e222bcc}
+body.mini #stageWrap{flex:0 0 300px}
+#tabs button{white-space:nowrap}
 .dlg{position:fixed;inset:0;background:#000a;z-index:60;display:none;align-items:center;justify-content:center}
 .dlg.on{display:flex}
 .dlg .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:320px;margin:20px}
@@ -124,6 +131,10 @@ select{width:100%;background:#11141a;border:1px solid var(--line);color:var(--tx
   body.tab-timer #stageWrap{height:calc(34vh + env(safe-area-inset-top));min-height:240px}
   body.tab-task #stageWrap{height:calc(50vh + env(safe-area-inset-top));min-height:340px}
   #bigMove .m{font-size:36px}
+  #tabs button{font-size:12.5px;padding:11px 2px}
+  body.mini #stageWrap{flex:none;height:calc(25vh + env(safe-area-inset-top)) !important;min-height:205px !important}
+  body.mini #bigMove .m{font-size:26px}
+  body.mini #bigMove .d{display:none}
   #bigMove .d{font-size:12px;max-width:170px}
   button{padding:8px 10px}
 }
@@ -134,7 +145,8 @@ select{width:100%;background:#11141a;border:1px solid var(--line);color:var(--tx
   <div id="stageWrap">
     <div id="view">
       <div id="bigMove"><div class="m" id="bmM"></div><div class="d" id="bmD"></div></div>
-      <div id="hint">przeciągnij, aby obrócić widok · 2× stuknij = widok automatyczny</div>
+      <div id="hint">przeciągnij, aby obracać kostkę dookoła · 2× stuknij = widok automatyczny</div>
+      <button id="bMini" title="Zmniejsz / powiększ kostkę">⤡</button>
     </div>
     <div class="bar" id="barLearn">
       <button id="bPrevSeg" title="Poprzedni krok">⏮</button>
@@ -150,10 +162,18 @@ select{width:100%;background:#11141a;border:1px solid var(--line);color:var(--tx
       <button id="kShow">👀 Wzorzec</button>
       <button id="kReset">↺</button>
     </div>
+    <div class="bar" id="barAlg" style="display:none">
+      <button id="aPrev">⏮</button>
+      <button id="aReset">↺</button>
+      <button id="aPlay" class="pri">▶</button>
+      <button id="aStep">▶|</button>
+      <button id="aNext">⏭</button>
+    </div>
     <div id="tabs">
       <button data-tab="learn" class="on">🎓 Nauka</button>
       <button data-tab="timer">⏱ Timer</button>
       <button data-tab="task">🧩 Zadania</button>
+      <button data-tab="algs">📚 Algorytmy</button>
     </div>
   </div>
 
@@ -238,6 +258,16 @@ select{width:100%;background:#11141a;border:1px solid var(--line);color:var(--tx
         <div class="tl" id="tList"></div>
         <div class="row"><button id="tClear">🗑 Wyczyść sesję</button></div>
       </div>
+    </div>
+
+    <!-- ===== ALGORYTMY ===== -->
+    <div class="mode" id="m-algs">
+      <div class="lblrow">Algorytmy Fridricha (CFOP)</div>
+      <div class="seg" id="aGroup"><button data-g="f2l">F2L</button><button data-g="oll">OLL</button><button data-g="pll">PLL</button></div>
+      <div class="card"><div class="lbl">Wybrany</div><h2 id="aName"></h2><div class="moves" id="aMoves"></div>
+        <p class="note" style="margin-bottom:0">Kostka pokazuje przypadek. ▶ odtwarza algorytm, ⏮ ⏭ zmieniają przypadek.</p></div>
+      <p class="note" id="aInfo"></p>
+      <div id="aList"></div>
     </div>
 
     <!-- ===== ZADANIA ===== -->
@@ -1280,7 +1310,8 @@ const Viewer = (() => {
   scene.add(new THREE.AmbientLight(0xffffff, 0.75));
   const dl = new THREE.DirectionalLight(0xffffff, 0.55); dl.position.set(5, 8, 6); scene.add(dl);
   const dl2 = new THREE.DirectionalLight(0xffffff, 0.45); dl2.position.set(-3, -8, 5); scene.add(dl2);
-  const root = new THREE.Group(); scene.add(root);
+  const world = new THREE.Group(); scene.add(world);
+  const root = new THREE.Group(); world.add(root);
   const bodyGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96), bodyMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
   function roundedSq(s, r) { const sh = new THREE.Shape(), h = s / 2;
     sh.moveTo(-h + r, -h); sh.lineTo(h - r, -h); sh.quadraticCurveTo(h, -h, h, -h + r); sh.lineTo(h, h - r); sh.quadraticCurveTo(h, h, h - r, h);
@@ -1288,7 +1319,7 @@ const Viewer = (() => {
   const stGeo = roundedSq(0.84, 0.12);
   const mats = {}; for (const k in HEX) mats[k] = new THREE.MeshLambertMaterial({ color: HEX[k], side: THREE.DoubleSide });
   let meshes = [], N = 0, anim = null;
-  const labelGroup = new THREE.Group(); scene.add(labelGroup);
+  const labelGroup = new THREE.Group(); world.add(labelGroup);
   function makeLabel(txt, pos) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     const x = cv.getContext('2d'); x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = 'bold 84px system-ui,sans-serif';
@@ -1332,10 +1363,15 @@ const Viewer = (() => {
   let theta = 0.62, phi = 1.02, dist = 11.5, targetPhi = 1.02, autoCam = true, drag = null, lastTap = 0;
   view.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; view.setPointerCapture(e.pointerId);
     const t = Date.now(); if (t - lastTap < 300) { theta = 0.62; autoCam = true; } else autoCam = false; lastTap = t; });
-  view.addEventListener('pointermove', e => { if (!drag) return; theta -= (e.clientX - drag.x) * 0.01; phi = Math.min(2.9, Math.max(0.2, phi - (e.clientY - drag.y) * 0.01)); drag = { x: e.clientX, y: e.clientY }; });
+  const qTmp = new THREE.Quaternion(), vTmp = new THREE.Vector3(), qId = new THREE.Quaternion();
+  view.addEventListener('pointermove', e => { if (!drag) return;
+    // swobodny obrót 360° wokół osi ekranu (bez ograniczeń)
+    world.quaternion.premultiply(qTmp.setFromAxisAngle(vTmp.setFromMatrixColumn(camera.matrixWorld, 1).normalize(), (e.clientX - drag.x) * 0.01));
+    world.quaternion.premultiply(qTmp.setFromAxisAngle(vTmp.setFromMatrixColumn(camera.matrixWorld, 0).normalize(), (e.clientY - drag.y) * 0.01));
+    drag = { x: e.clientX, y: e.clientY }; });
   view.addEventListener('pointerup', () => drag = null); view.addEventListener('pointercancel', () => drag = null);
   function resize() { const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h;
-    camera.fov = w < h ? 40 : 34; dist = w < h ? 8.8 : (w < 600 ? 9.8 : 11.5); camera.updateProjectionMatrix(); }
+    camera.fov = w < h ? 40 : 34; dist = w < h ? 8.8 : (h < 300 ? 7.4 : (w < 600 ? 9.8 : 11.5)); camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); new ResizeObserver(resize).observe(view);
   function tick(now) {
     requestAnimationFrame(tick);
@@ -1345,7 +1381,7 @@ const Viewer = (() => {
       if (k >= 1) { const a = anim; cancel(); a.cube.move(a.m); sync(a.cube); a.done && a.done(); }
     }
     labelGroup.visible = $('optLabels').checked;
-    if (autoCam && !drag) phi += (targetPhi - phi) * 0.06;
+    if (autoCam && !drag) { phi += (targetPhi - phi) * 0.06; world.quaternion.slerp(qId, 0.1); }
     camera.position.set(dist * Math.sin(phi) * Math.sin(theta), dist * Math.cos(phi), dist * Math.sin(phi) * Math.cos(theta)); camera.lookAt(0, 0, 0);
     renderer.render(scene, camera);
   }
@@ -1360,12 +1396,13 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(
 function setTab(t) {
   if (Timer.isActive()) return;
   TAB = t; Viewer.cancel(); Learn.pause();
-  document.body.className = 'tab-' + t;
+  document.body.className = 'tab-' + t + (document.body.classList.contains('mini') ? ' mini' : '');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   document.querySelectorAll('.mode').forEach(m => m.classList.toggle('on', m.id === 'm-' + t));
   $('barLearn').style.display = t === 'learn' && Learn.solvable() ? '' : 'none';
   $('barTask').style.display = t === 'task' ? '' : 'none';
-  ({ learn: Learn, timer: Timer, task: Task })[t].show();
+  $('barAlg').style.display = t === 'algs' ? '' : 'none';
+  ({ learn: Learn, timer: Timer, task: Task, algs: Algs })[t].show();
   store.set('tab', t);
 }
 function sizeSeg(el, cur, cb) {
@@ -1710,8 +1747,67 @@ const Task = (() => {
   return { init() { renderScore(); newTask(); }, show() { Viewer.sync(cube); Viewer.setPhi(1.0); render(); } };
 })();
 
-Learn.init(); Timer.init(); Task.init();
+// ================= ALGORYTMY FRIDRICHA =================
+const Algs = (() => {
+  const CSS = { W: '#f4f4f4', Y: '#ffd500', G: '#00a651', B: '#0a5bd6', R: '#d81e24', O: '#ff7a00' };
+  let group = store.get('aGroup', 'oll'), items = [], cur = -1, cube = new Cube(), toks = [], pos = 0, playing = false;
+  function svg(alg, oll) {
+    const c = new Cube(); c.seq(invSeq(alg));
+    const col = (p, n) => { const k = c.colorAt(c.at(p), n); return oll ? (k === 'Y' ? CSS.Y : '#3a3f4b') : CSS[k]; };
+    let s = ''; const r = (x, y, w, h, f) => { s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${f}"/>`; };
+    for (let i = -1; i <= 1; i++) { const o = 8 + (i + 1) * 16;
+      for (let j = -1; j <= 1; j++) r(o, 8 + (j + 1) * 16, 14, 14, col([i, 1, j], [0, 1, 0]));
+      r(o, 1, 14, 5, col([i, 1, -1], [0, 0, -1])); r(o, 58, 14, 5, col([i, 1, 1], [0, 0, 1])); r(1, o, 5, 14, col([-1, 1, i], [-1, 0, 0])); r(58, o, 5, 14, col([1, 1, i], [1, 0, 0])); }
+    return `<svg viewBox="0 0 64 64" width="64" height="64">${s}</svg>`;
+  }
+  function build() {
+    if (group === 'oll') items = Object.entries(OLL_ALGS).map(([n, alg]) => ({ name: 'OLL ' + n, alg, pic: svg(alg, true) }));
+    else if (group === 'pll') items = Object.entries(PLL_ALGS).map(([n, alg]) => ({ name: 'PLL ' + n, alg, pic: svg(alg, false) }));
+    else items = Object.entries(F2L_TABLE).filter(([k]) => { const [c, e] = k.split('|'); return c.startsWith('1,1,1/') || (c.startsWith('1,-1,1/') && (e.startsWith('0,1,1/') || e.startsWith('1,0,1/'))); }).map(([k, alg]) => { const [c, e] = k.split('|'); const cn = c.split('/')[1];
+        const cd = (c.startsWith('1,-1,1') ? 'narożnik w slocie' : 'narożnik na górze') + (cn === '0,1,0' ? ', biały do góry' : cn === '0,-1,0' ? ', biały w dół' : ', biały z boku');
+        return { alg, desc: cd + '; ' + (e.startsWith('1,0,1') ? 'krawędź w slocie' : 'krawędź na górze') }; })
+      .sort((x, y) => x.alg.split(' ').length - y.alg.split(' ').length).map((it, i) => Object.assign(it, { name: 'F2L ' + (i + 1), pic: '' }));
+    $('aInfo').textContent = { oll: '57 przypadków OLL – orientacja ostatniej warstwy (żółte pola = żółte naklejki; paski = żółte na bokach).', pll: '21 przypadków PLL – permutacja ostatniej warstwy (widok z góry, paski = kolory boków).', f2l: items.length + ' ułożeń pary F2L (slot z przodu po prawej). Algorytmy dobrane komputerowo jako najkrótsze.' }[group];
+    $('aList').innerHTML = items.map((it, i) => `<div class="ag" data-i="${i}">${it.pic}<div><b>${it.name}</b>${it.desc ? `<div class="note">${it.desc}</div>` : ''}<code>${it.alg}</code></div></div>`).join('');
+    $('aGroup').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.g === group));
+    select(0);
+  }
+  function select(i) {
+    Viewer.cancel(); playing = false; cur = i; const it = items[i]; toks = parseSeq(it.alg); pos = 0;
+    cube = new Cube(); cube.seq(invSeq(it.alg)); if (TAB === 'algs') Viewer.sync(cube);
+    document.querySelectorAll('#aList .ag').forEach(e => e.classList.toggle('on', +e.dataset.i === i));
+    $('aName').textContent = it.name; render();
+  }
+  function render() {
+    $('aMoves').innerHTML = toks.map((m, i) => `<span class="mv${i < pos ? ' done' : i === pos ? ' now' : ''}${/^[xyz]/.test(m) ? ' y' : ''}">${m}</span>`).join('');
+    $('aPlay').textContent = playing ? '❚❚' : '▶';
+    if (TAB === 'algs') showBig(pos < toks.length ? toks[pos] : '✔', pos < toks.length ? 'następny: ' + describe(toks[pos]) : 'ułożona');
+  }
+  function step() {
+    if (Viewer.busy() || pos >= toks.length) { playing = false; render(); return; }
+    const m = toks[pos]; showBig(m, describe(m));
+    Viewer.animate(cube, m, 420, () => { pos++; if (pos >= toks.length) playing = false; render(); if (playing) setTimeout(() => { if (playing && TAB === 'algs') step(); }, 90); });
+  }
+  $('aGroup').onclick = e => { const b = e.target.closest('button'); if (!b) return; group = b.dataset.g; store.set('aGroup', group); build(); };
+  $('aList').onclick = e => { const d = e.target.closest('.ag'); if (d) select(+d.dataset.i); };
+  $('aPlay').onclick = () => { if (playing) { playing = false; render(); return; } if (pos >= toks.length) select(cur); playing = true; render(); step(); };
+  $('aStep').onclick = () => { playing = false; step(); };
+  $('aReset').onclick = () => select(cur);
+  $('aPrev').onclick = () => select((cur + items.length - 1) % items.length);
+  $('aNext').onclick = () => select((cur + 1) % items.length);
+  return { init() { build(); }, show() { playing = false; Viewer.sync(cube); Viewer.setPhi(group === 'f2l' ? 1.25 : 0.95); render(); } };
+})();
+
+// minimalizacja kostki
+(() => { const set = v => { document.body.classList.toggle('mini', v); $('bMini').textContent = v ? '⤢' : '⤡'; store.set('mini', v); };
+  $('bMini').addEventListener('pointerdown', e => e.stopPropagation());
+  $('bMini').onclick = () => set(!document.body.classList.contains('mini'));
+  window.__mini = () => set(store.get('mini', false)); })();
+
+Learn.init(); Timer.init(); Task.init(); Algs.init();
 setTab(store.get('tab', 'learn'));
+
+__mini();
 
 </script>
 </body>
