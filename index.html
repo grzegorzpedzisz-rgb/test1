@@ -182,7 +182,7 @@ select{width:100%;background:#11141a;border:1px solid var(--line);color:var(--tx
       <div id="learnFree" style="display:none">
         <div class="card">
           <h2>Tryb swobodny</h2>
-          <p class="note">Dla kostek 4×4 i 5×5 aplikacja nie pokazuje gotowego rozwiązania krok po kroku (metoda redukcji jest bardzo długa). Możesz tu ćwiczyć ruchy – także szerokie (<b>Rw</b>, <b>3Rw</b>) – i oglądać pomieszanie w 3D.</p>
+          <p class="note">Nie udało się policzyć rozwiązania dla tego pomieszania. Możesz tu ćwiczyć ruchy – także szerokie (<b>Rw</b>) – albo wylosować nowe pomieszanie.</p>
           <div class="pad" id="freePad"></div>
           <div class="row"><button id="fScr">🎲 Pomieszaj</button><button id="fReset">✔ Ułożona</button><button id="fUndo">↶ Cofnij</button></div>
           <div class="moves" id="freeMoves" style="margin-top:8px"></div>
@@ -211,7 +211,8 @@ select{width:100%;background:#11141a;border:1px solid var(--line);color:var(--tx
           <tr><td>D</td><td>dolna – przód jedzie w prawo</td></tr>
           <tr><td>F / B</td><td>przednia / tylna zgodnie z zegarem (patrząc na nią)</td></tr>
           <tr><td>r, Rw</td><td>dwie prawe warstwy naraz (szeroki ruch); <b>3Rw</b> – trzy warstwy</td></tr>
-          <tr><td>M</td><td>środkowa warstwa między L i R, jak L</td></tr>
+          <tr><td>2R, 3R</td><td>sama druga / trzecia warstwa licząc od prawej (bez zewnętrznej)</td></tr>
+          <tr><td>M</td><td>środkowe warstwy między L i R, jak L</td></tr>
           <tr><td>E / S</td><td>środkowa pozioma (jak D) / środkowa przednia (jak F)</td></tr>
           <tr><td>x y z</td><td>obrót <b>całej kostki</b> jak R / U / F</td></tr>
         </table></details></div>
@@ -294,9 +295,10 @@ function moveSpec(N, tok) {
   const h = (N - 1) / 2;
   if ('xyz'.includes(f)) { if (num || w) return null; return { axis: 'xyz'.indexOf(f), layers: null, s: -1, t }; }
   if ('MES'.includes(f)) {
-    if (N % 2 === 0 || num || w) return null;
+    if (num || w || N < 3) return null;
     const d = { M: [0, 1], E: [1, 1], S: [2, -1] }[f];
-    return { axis: d[0], layers: [0], s: d[1], t };
+    const inner = []; for (let v = -h + 1; v <= h - 1; v++) inner.push(v);
+    return { axis: d[0], layers: inner, s: d[1], t };
   }
   const lower = f !== f.toUpperCase();
   const F = f.toUpperCase();
@@ -409,7 +411,7 @@ function randomScramble(N = 3, len) {
   while (out.length < len) {
     const f = faces[Math.floor(Math.random() * faces.length)];
     let mv = f;
-    if (N >= 4 && Math.random() < 0.4) mv = (N >= 5 && Math.random() < 0.3 ? '3' : '') + f + 'w';
+    if (N >= 4 && Math.random() < 0.4) mv = f + 'w';
     if (N === 4 && mv.startsWith('3')) mv = mv.slice(1);
     const ax = FACE_AX[f][0];
     const tag = mv;
@@ -475,7 +477,7 @@ const ALG = {
   twist: "R' D' R D"
 };
 
-function solveLBL(cube0) {
+function solveLBL(cube0, to) {
   const cube = cube0.clone();
   const segs = [];
   function add(stage, label, moves, alg) {
@@ -575,6 +577,7 @@ function solveLBL(cube0) {
     else add(3, `Wstaw ${nm} w lewo`, ALG.midL, ALG.midL);
   }
 
+  if (to && to <= 3) return segs;
   // ===== Ostatnia warstwa: wyszukiwanie po makrach =====
   function search(stage, goal, macros, maxDepth, finalU, labels) {
     for (let d = 0; d <= maxDepth; d++) {
@@ -614,6 +617,7 @@ function solveLBL(cube0) {
 
   // 4. Żółty krzyż
   search(4, yCross, [0, 1, 2, 3].map(u => ({ pre: U_NAMES[u], alg: ALG.cross, preLabel: 'Ustaw wzór (kreska poziomo / „L” z tyłu po lewej)', algLabel: 'Algorytm żółtego krzyża' })), 3, false, {});
+  if (to && to <= 4) return segs;
   // 5. Krawędzie żółte
   search(5, yEdges, [0, 1, 2, 3].map(u => ({ pre: U_NAMES[u], alg: ALG.sune, preLabel: 'Obróć górę, by dopasować krawędzie', algLabel: 'Zamiana krawędzi (Sune)' })), 3, true, { final: 'Obróć górę – krawędzie pasują do środków' });
   // 6. Pozycja narożników
@@ -807,7 +811,7 @@ function crossBFS(cube) {
   return null;
 }
 function vkey(v) { return v.join(','); }
-function solveFridrich(cube0) {
+function solveFridrich(cube0, to) {
   const cube = cube0.clone();
   const segs = [];
   function add(stage, label, moves, alg, extra) {
@@ -850,6 +854,7 @@ function solveFridrich(cube0) {
       add(2, 'Wyjmij element ze slotu do górnej warstwy', "R U R'", "R U R'");
     }
   }
+  if (to && to <= 2) return segs;
   // 3. OLL
   if (!ollDone(cube)) {
     let best = null;
@@ -861,6 +866,7 @@ function solveFridrich(cube0) {
     add(3, 'Ustaw górę (AUF) do przypadku OLL ' + best.n, U_NAMES[best.u]);
     add(3, 'OLL ' + best.n + ' – cała góra żółta', OLL_ALGS[best.n], OLL_ALGS[best.n], { caseName: 'OLL ' + best.n });
   }
+  if (to && to <= 3) return segs;
   // 4. PLL
   const solvedAUF = c => { for (let a = 0; a < 4; a++) { const t = c.clone(); if (a) t.move(U_NAMES[a]); if (t.solved()) return a; } return -1; };
   if (solvedAUF(cube) === -1) {
@@ -946,6 +952,275 @@ function solve2x2(scramble) {
   return segs;
 }
 
+// ===== Duże kostki (4x4, 5x5): metoda redukcji =====
+const Big = (() => {
+  const CTX = {}, SUF = ['', "'", '2'], COLS = 'WYGBRO';
+  const AX = { R: 0, L: 0, U: 1, D: 1, F: 2, B: 2 };
+  const axisOf = t => AX[t.replace(/^\d/, '')[0]];
+  const mk = f => { const o = []; for (const c of 'URFDLB') for (const s of SUF) o.push(f(c) + s); return o; };
+  const OUTER = mk(c => c), WIDE = mk(c => c + 'w'), INNER = mk(c => '2' + c);
+  const MID = []; for (const c of 'RUF') for (const s of SUF) MID.push('3' + c + s);
+  const PAR = "Rw2 B2 U2 Lw U2 Rw' U2 Rw U2 F2 Rw F2 Lw' B2 Rw2";
+  const PLLP = "2R2 U2 2R2 Uw2 2R2 Uw2";
+  let DIST = null;
+  const faceOfN = n => Object.keys(FACE_N).find(k => eq(FACE_N[k], n));
+
+  function ctx(N) {
+    if (CTX[N]) return CTX[N];
+    const h = (N - 1) / 2, fresh = new Cube(N);
+    const key = (p, n) => p.map(v => v + 0).join(',') + '|' + n.map(v => v + 0).join(',');
+    const map = new Map(), locs = [];
+    for (const q of fresh.c) for (const s of q.st) {
+      map.set(key(q.p, s.n), locs.length);
+      locs.push({ p: q.p.slice(), n: s.n.slice(), np: q.st.length, face: faceOfN(s.n), abs: q.p.map(Math.abs).sort((a, b) => a - b).join(',') });
+    }
+    const L = locs.length, loc = (p, n) => map.get(key(p, n));
+    const mate = new Int16Array(L).fill(-1);
+    for (const q of fresh.c) if (q.st.length === 2) { const a = loc(q.p, q.st[0].n), b = loc(q.p, q.st[1].n); mate[a] = b; mate[b] = a; }
+    const perms = {};
+    const perm = tok => {
+      let P = perms[tok]; if (P) return P;
+      const c = new Cube(N); c.move(tok); P = new Int16Array(L);
+      for (const q of c.c) q.st.forEach((s, i) => { P[loc(q.home, fresh.c[q.id].st[i].n)] = loc(q.p, s.n); });
+      return perms[tok] = P;
+    };
+    const apply = (K, P) => { const T = new Uint8Array(L); for (let i = 0; i < L; i++) T[P[i]] = K[i]; return T; };
+    const mul = (...ps) => { const r = new Int16Array(L); for (let i = 0; i < L; i++) { let v = i; for (const p of ps) v = p[v]; r[i] = v; } return r; };
+    const inv = P => { const r = new Int16Array(L); for (let i = 0; i < L; i++) r[P[i]] = i; return r; };
+    return CTX[N] = { N, h, fresh, locs, L, loc, mate, perm, apply, mul, inv };
+  }
+
+  // ---------- ŚRODKI ----------
+  function cenData(X) {
+    if (X.cen) return X.cen;
+    const { N, locs, L } = X; const cl = [], cidx = new Int16Array(L).fill(-1);
+    locs.forEach((l, i) => { if (l.np === 1) { cidx[i] = cl.length; cl.push(i); } });
+    const C = cl.length, cp = {};
+    const cperm = tok => cp[tok] || (cp[tok] = Uint8Array.from(cl, i => cidx[X.perm(tok)[i]]));
+    const base = [...OUTER, ...WIDE, ...(N === 5 ? MID : [])], sl = [...WIDE, ...(N === 5 ? MID : [])];
+    const mul = (...ps) => { const r = new Uint8Array(C); for (let i = 0; i < C; i++) { let v = i; for (const p of ps) v = p[v]; r[i] = v; } return r; };
+    const macros = base.map(t => ({ seq: [t], perm: cperm(t), cost: 1 }));
+    for (const a of sl) for (const b of base) if (axisOf(a) !== axisOf(b)) macros.push({ seq: [a, b, invMove(a)], perm: mul(cperm(a), cperm(b), cperm(invMove(a))), cost: 3 });
+    const orbits = {}; cl.forEach((i, ci) => (orbits[locs[i].abs] || (orbits[locs[i].abs] = [])).push(ci));
+    return X.cen = { cl, C, cperm, base, sl, mul, macros, orbits };
+  }
+  const ckey = (a, b, c) => a <= b && a <= c ? a + ',' + b + ',' + c : b <= c ? b + ',' + c + ',' + a : c + ',' + a + ',' + b;
+  function cenCycles(X) {
+    const cd = cenData(X); if (cd.cyc) return cd.cyc;
+    const { C, cperm, base, sl, mul } = cd, tab = new Map();
+    const reg = (P, seq) => {
+      let cnt = 0, a = -1; for (let i = 0; i < C; i++) if (P[i] !== i) { if (++cnt > 3) return; if (a < 0) a = i; }
+      if (cnt !== 3) return; const b = P[a], c = P[b], k = a + ',' + b + ',' + c;
+      if (!tab.has(k)) tab.set(k, { t: [a, b, c], seq: simplify(seq) });
+    };
+    const As = [];
+    for (const a of sl) for (const b of OUTER) if (axisOf(a) !== axisOf(b)) As.push([a, b, invMove(a)]);
+    for (const a of OUTER) for (const b of sl) if (axisOf(a) !== axisOf(b)) As.push([a, b, invMove(a)]);
+    for (const A of As) {
+      const Ai = invSeq(A), pA = mul(...A.map(cperm)), pAi = mul(...Ai.map(cperm));
+      for (const B of base) { const Bi = invMove(B), pB = cperm(B), pBi = cperm(Bi);
+        reg(mul(pA, pB, pAi, pBi), [...A, B, ...Ai, Bi]); reg(mul(pB, pA, pBi, pAi), [B, ...A, Bi, ...Ai]); }
+    }
+    let fr = [...tab.values()];
+    while (fr.length) { const nx = [];
+      for (const e of fr) for (const m of base) { const Q = cperm(invMove(m)); const a = Q[e.t[0]], b = Q[e.t[1]], c = Q[e.t[2]]; const k = ckey(a, b, c);
+        if (tab.has(k)) continue; const ne = { t: k.split(',').map(Number), seq: simplify([m, ...e.seq, invMove(m)]) }; tab.set(k, ne); nx.push(ne); }
+      fr = nx; }
+    return cd.cyc = tab;
+  }
+  function cenPath(X, K, orb, f, tc, prot) {
+    const cd = X.cen, C = cd.C, n = orb.length; const pos = new Int8Array(C).fill(-1); orb.forEach((ci, k) => pos[ci] = k);
+    let start = 0, goal = 0;
+    orb.forEach((ci, k) => { if (K[cd.cl[ci]] === tc) start |= 1 << k; if (X.locs[cd.cl[ci]].face === f) goal |= 1 << k; });
+    if (start === goal) return [];
+    const seen = new Set(), ms = [];
+    for (const m of cd.macros) {
+      let ok = true; for (let i = 0; i < C; i++) if (prot[i] >= 0 && prot[m.perm[i]] !== prot[i]) { ok = false; break; }
+      if (!ok) continue;
+      const om = new Uint8Array(n); let id = true; for (let k = 0; k < n; k++) { om[k] = pos[m.perm[orb[k]]]; if (om[k] !== k) id = false; }
+      if (id) continue; const key = om.join(','); if (seen.has(key)) continue; seen.add(key); ms.push({ om, cost: m.cost, seq: m.seq });
+    }
+    if (!DIST) DIST = new Uint8Array(1 << 24).fill(255);
+    const touched = [start], prev = new Map(), buckets = [[start]]; DIST[start] = 0; let found = false;
+    const pp = new Uint8Array(4);
+    for (let d = 0; d < buckets.length && d < 40 && !found; d++) { const b = buckets[d]; if (!b) continue;
+      for (let bi = 0; bi < b.length; bi++) { const m = b[bi]; if (DIST[m] !== d) continue; if (m === goal) { found = true; break; }
+        let c = 0; for (let k = 0; k < n; k++) if (m >> k & 1) pp[c++] = k;
+        for (let j = 0; j < ms.length; j++) { const om = ms[j].om; const nm = 1 << om[pp[0]] | 1 << om[pp[1]] | 1 << om[pp[2]] | 1 << om[pp[3]];
+          if (nm === m) continue; const nd = d + ms[j].cost;
+          if (nd < DIST[nm]) { if (DIST[nm] === 255) touched.push(nm); DIST[nm] = nd; prev.set(nm, [m, j]); (buckets[nd] || (buckets[nd] = [])).push(nm); } } } }
+    for (const t of touched) DIST[t] = 255;
+    if (!found) return null;
+    const path = []; let cur = goal; while (cur !== start) { const [pm, j] = prev.get(cur); path.unshift(...ms[j].seq); cur = pm; }
+    return path;
+  }
+
+  // ---------- KRAWĘDZIE ----------
+  function edgeData(X) {
+    if (X.ed) return X.ed;
+    const { N, h, loc } = X, w = N === 4 ? 0.5 : 1;
+    const slots = E12.map(P => { const a0 = P.findIndex(v => v === 0);
+      const ns = [0, 1, 2].filter(a => a !== a0).map(a => { const n = [0, 0, 0]; n[a] = P[a]; return n; });
+      const m = c => { const p = P.map(v => v * h); p[a0] = c; return [loc(p, ns[0]), loc(p, ns[1])]; };
+      return { P, a0, wings: [m(w), m(-w)], mid: N === 5 ? m(0) : null }; });
+    const wm = (K, s, i) => N === 4 ? (K[s.wings[0][0]] === K[s.wings[1][0]] && K[s.wings[0][1]] === K[s.wings[1][1]])
+      : (K[s.wings[i][0]] === K[s.mid[0]] && K[s.wings[i][1]] === K[s.mid[1]]);
+    const ms = (K, s) => N === 4 ? (wm(K, s, 0) ? 1 : 0) : (wm(K, s, 0) ? 1 : 0) + (wm(K, s, 1) ? 1 : 0);
+    const M = K => { let t = 0; for (const s of slots) t += ms(K, s); return t; };
+    const per = N === 4 ? 1 : 2;
+    const incomplete = K => slots.filter(s => ms(K, s) < per).length;
+    const tm = new Map();
+    const tmpl = T => { if (tm.has(T)) return tm.get(T); const out = [];
+      for (const f of Object.keys(FACE_N).filter(k => dot(FACE_N[k], T.P) === 1)) for (const d of ['', "'"]) { const A = f + d;
+        const y = applyToPiece([T.P, [0, 1, 0]], A)[0][1]; const Lr = y === 1 ? 'U' : y === -1 ? 'D' : null; if (!Lr) continue;
+        for (const i of ['', Lr, Lr + '2', Lr + "'"]) for (const k of SUF) out.push([i, A, Lr + k, invMove(A)].filter(Boolean)); }
+      out.sort((a, b) => a.length - b.length); tm.set(T, out); return out; };
+    return X.ed = { slots, wm, ms, M, incomplete, tmpl, full: 12 * per, per };
+  }
+  function sliceStep(X, K0) {
+    const ed = X.ed, M0 = ed.M(K0), eS = ed.slots.filter(s => s.a0 === 1);
+    let frontier = [{ K: K0, seq: [] }];
+    for (let d = 0; d <= 3; d++) {
+      for (const node of frontier) for (const S of ["Uw'", 'Uw', "Dw'", 'Dw']) {
+        const K1 = X.apply(node.K, X.perm(S)), wi = S[0] === 'U' ? 0 : 1, Si = X.perm(invMove(S)); let best = null;
+        for (const T of eS) { if (!ed.wm(K1, T, wi)) continue;
+          for (const q of ed.tmpl(T)) { let K2 = K1; for (const m of q) K2 = X.apply(K2, X.perm(m)); K2 = X.apply(K2, Si);
+            const g = ed.M(K2) - M0; if (g > 0 && (!best || g > best.g)) best = { g, q }; } }
+        if (best) return { G: node.seq, core: [S, ...best.q, invMove(S)] };
+      }
+      if (d === 3) break;
+      const next = [];
+      for (const node of frontier) for (const m of OUTER) { const l = node.seq[node.seq.length - 1]; if (l && l[0] === m[0]) continue;
+        next.push({ K: X.apply(node.K, X.perm(m)), seq: [...node.seq, m] }); }
+      frontier = next;
+    }
+    return null;
+  }
+  function wingCycles(X) {
+    if (X.wc) return X.wc;
+    const { L, locs, mate, mul, inv, perm, N } = X, midAbs = N === 5 ? '0,2,2' : 'x';
+    const isWing = i => locs[i].np === 2 && locs[i].abs !== midAbs, tab = new Map();
+    const reg = (P, seq) => {
+      let cnt = 0, a = -1; for (let i = 0; i < L; i++) if (P[i] !== i) { if (!isWing(i) || ++cnt > 6) return; if (a < 0) a = i; }
+      if (cnt !== 6) return; const b = P[a], c = P[b]; if (P[c] !== a) return; const k = a + ',' + b + ',' + c; if (tab.has(k)) return;
+      const a2 = mate[a]; tab.set(k, { f: [a, b, c, a2, P[a2], P[P[a2]]], seq: simplify(seq) });
+    };
+    const S = [...WIDE, ...INNER];
+    for (const f of OUTER) for (const g of OUTER) { if (axisOf(f) === axisOf(g)) continue;
+      const Xs = [f, g, invMove(f)], Xi = invSeq(Xs), pX = mul(...Xs.map(perm)), pXi = inv(pX);
+      for (const s of S) { const si = invMove(s), ps = perm(s), psi = perm(si);
+        reg(mul(ps, pX, psi, pXi), [s, ...Xs, si, ...Xi]); reg(mul(pX, ps, pXi, psi), [...Xs, s, ...Xi, si]); } }
+    let fr = [...tab.values()]; const conj = [...OUTER, ...WIDE];
+    while (fr.length) { const nx = [];
+      for (const e of fr) for (const m of conj) { const Q = perm(invMove(m)), g = e.f.map(i => Q[i]);
+        let mi = 0; for (let j = 1; j < 6; j++) if (g[j] < g[mi]) mi = j;
+        const b0 = mi < 3 ? 0 : 3, o = mi - b0, b1 = b0 ? 0 : 3;
+        const f = [g[b0 + o], g[b0 + (o + 1) % 3], g[b0 + (o + 2) % 3], g[b1 + o], g[b1 + (o + 1) % 3], g[b1 + (o + 2) % 3]];
+        const k = f[0] + ',' + f[1] + ',' + f[2]; if (tab.has(k)) continue;
+        const ne = { f, seq: simplify([m, ...e.seq, invMove(m)]) }; tab.set(k, ne); nx.push(ne); }
+      fr = nx; }
+    return X.wc = tab;
+  }
+  function cycleStep(X, K) {
+    const tab = wingCycles(X), ed = X.ed, M0 = ed.M(K); let best = null;
+    for (const e of tab.values()) { const f = e.f, v = [K[f[0]], K[f[1]], K[f[2]], K[f[3]], K[f[4]], K[f[5]]];
+      K[f[1]] = v[0]; K[f[2]] = v[1]; K[f[0]] = v[2]; K[f[4]] = v[3]; K[f[5]] = v[4]; K[f[3]] = v[5];
+      const g = ed.M(K) - M0; for (let j = 0; j < 6; j++) K[f[j]] = v[j];
+      if (g > 0 && (!best || g > best.g || (g === best.g && e.seq.length < best.seq.length))) best = { g, seq: e.seq }; }
+    return best && best.seq;
+  }
+  function setupTo(P, target) {
+    let fr = [{ p: P, seq: [] }]; const seen = new Set([P.join()]);
+    for (let d = 0; d < 4; d++) { const nx = [];
+      for (const nd of fr) { if (eq(nd.p, target)) return nd.seq;
+        for (const m of OUTER) { const p = applyToPiece([nd.p, [0, 1, 0]], m)[0]; if (seen.has(p.join())) continue; seen.add(p.join()); nx.push({ p, seq: [...nd.seq, m] }); } }
+      fr = nx; }
+    return [];
+  }
+
+  // ---------- 3x3 ----------
+  function c3From(X, K) {
+    const { N, h, loc } = X, c = new Cube(3), by = {};
+    for (const q of c.c) by[q.st.map(s => s.col).sort().join('')] = q;
+    for (const q0 of new Cube(3).c) { const P = q0.home, st = [];
+      for (let a = 0; a < 3; a++) if (P[a]) { const n = [0, 0, 0]; n[a] = P[a]; const p = P.map(v => v ? v * h : (N % 2 ? 0 : 0.5)); st.push({ n, col: COLS[K[loc(p, n)]] }); }
+      const q = by[st.map(s => s.col).sort().join('')]; if (!q) throw new Error('c3'); q.p = P.slice(); q.st = st; }
+    return c;
+  }
+  function permOdd(c) {
+    const sl = c.c.filter(q => q.st.length > 1), idx = new Map(sl.map((q, i) => [q.p.join(), i]));
+    const to = sl.map(q => idx.get(q.st.map(s => c.centerDir(s.col)).reduce(vadd, [0, 0, 0]).join()));
+    const seen = new Array(sl.length).fill(false); let cyc = 0;
+    for (let i = 0; i < sl.length; i++) if (!seen[i]) { cyc++; let j = i; while (!seen[j]) { seen[j] = true; j = to[j]; } }
+    return (sl.length - cyc) % 2 === 1;
+  }
+  function tr3(m, N) { const r = /^([rludfb])(.*)$/.exec(m); return r ? (N - 1) + r[1].toUpperCase() + 'w' + r[2] : m; }
+
+  function solve(N, scramble, method) {
+    const X = ctx(N), { L, loc, h, locs } = X;
+    const cube = new Cube(N); cube.seq(scramble);
+    let K = new Uint8Array(L);
+    for (const q of cube.c) for (const s of q.st) K[loc(q.p, s.n)] = COLS.indexOf(s.col);
+    const segs = [];
+    const add = (stage, label, moves, alg, extra) => {
+      moves = simplify(moves); if (!moves.length) return;
+      for (const m of moves) K = X.apply(K, X.perm(m));
+      segs.push(Object.assign({ stage, label, moves, alg: alg || null }, extra || {}));
+    };
+    // orientacja (5x5: stałe środki)
+    if (N % 2) { const iu = loc([0, h, 0], [0, 1, 0]), jf = loc([0, 0, h], [0, 0, 1]);
+      if (K[iu] !== 1 || K[jf] !== 2) outer: for (const a of ['', 'x', 'x2', "x'", 'z', "z'"]) for (const b of ['', 'y', 'y2', "y'"]) {
+        const seq = [a, b].filter(Boolean); let T = K; for (const m of seq) T = X.apply(T, X.perm(m));
+        if (T[iu] === 1 && T[jf] === 2) { add(1, 'Obróć całą kostkę: żółty środek do góry, zielony z przodu', seq); break outer; } } }
+    // 1. środki
+    const cd = cenData(X), prot = new Int8Array(cd.C).fill(-1);
+    const cface = ci => locs[cd.cl[ci]].face, ccol = ci => K[cd.cl[ci]];
+    if (N === 5) for (const ci of cd.orbits['0,0,2']) prot[ci] = ccol(ci);
+    const orbKeys = N === 4 ? [['0.5,0.5,1.5', '']] : [['1,1,2', ' – pola narożne'], ['0,1,2', ' – pola boczne']];
+    for (const f of ['D', 'U', 'F', 'R', 'B']) { const tc = COLS.indexOf(FACE_COL[f]), nm = 'Środek ' + COL_PL[FACE_COL[f]];
+      for (const [ok, sub] of orbKeys) { const orb = cd.orbits[ok];
+        const path = cenPath(X, K, orb, f, tc, prot);
+        if (path) add(1, nm + sub + ': wnieś pola ruchami szerokimi', path);
+        else for (let guard = 0; ; guard++) {
+          const t = orb.find(ci => cface(ci) === f && ccol(ci) !== tc); if (t === undefined) break; if (guard > 8) throw new Error('centers');
+          const tab = cenCycles(X); let best = null;
+          for (const s of orb) { if (prot[s] >= 0 || ccol(s) !== tc || cface(s) === f) continue;
+            for (const r of orb) { if (r === s || r === t || prot[r] >= 0 || (cface(r) === f && ccol(r) === tc)) continue;
+              const e = tab.get(ckey(s, t, r)); if (e && (!best || e.seq.length < best.length)) best = e.seq; } }
+          if (!best) throw new Error('no center cycle');
+          add(1, nm + sub + ': komutator – zamiana trzech pól środków', best, best.join(' '));
+        }
+        for (const ci of orb) if (cface(ci) === f) prot[ci] = tc;
+      } }
+    // 2. krawędzie
+    const ed = edgeData(X); let par = 0;
+    for (let it = 0; it < 300 && ed.M(K) < ed.full; it++) {
+      const st = ed.incomplete(K) >= 3 ? sliceStep(X, K) : null;
+      if (st) { add(2, 'Ustaw pasujące części w sąsiednich pionowych krawędziach', st.G);
+        add(2, 'Paruj: przesuń warstwę → podmień gotową krawędź → cofnij warstwę', st.core, st.core.join(' ')); continue; }
+      const seq = cycleStep(X, K);
+      if (seq) { add(2, 'Paruj komutatorem: zamiana trzech części krawędzi', seq, seq.join(' ')); continue; }
+      if (N === 5 && par++ < 3) { const s = ed.slots.find(s => ed.ms(K, s) < 2);
+        add(2, 'Ustaw niesparowaną krawędź z przodu u góry (UF)', setupTo(s.P, [0, 1, 1]));
+        add(2, 'Parzystość krawędzi: zamień miejscami dwa skrzydełka', PAR, PAR, { parity: true }); continue; }
+      throw new Error('edges');
+    }
+    if (ed.M(K) < ed.full) throw new Error('edges2');
+    // 3. jak 3x3
+    const cf = method === 'cfop', solve3 = cf ? solveFridrich : solveLBL, sF = cf ? 2 : 3, sO = cf ? 3 : 4;
+    const run = to => { for (const s of solve3(c3From(X, K), to)) add(s.stage + 2, s.label, s.moves.map(m => tr3(m, N)), s.alg && s.alg.split(' ').map(m => tr3(m, N)).join(' '), { caseName: s.caseName, reps: s.reps }); };
+    run(sF);
+    if (N === 4) { const c = c3From(X, K);
+      if (LL_E.filter(p => c.colorAt(c.at(p), [0, 1, 0]) === 'Y').length % 2) add(sO + 2, 'Parzystość OLL (tylko 4×4): jedna krawędź jest obrócona – napraw algorytmem', PAR, PAR, { parity: true }); }
+    run(sO);
+    if (N === 4 && permOdd(c3From(X, K))) add(sO + 3, 'Parzystość PLL (tylko 4×4): zamień dwie przeciwległe krawędzie', PLLP, PLLP, { parity: true });
+    run(0);
+    const byFace = {}; for (let i = 0; i < L; i++) { const f = locs[i].face; if (byFace[f] === undefined) byFace[f] = K[i]; else if (byFace[f] !== K[i]) throw new Error('big not solved'); }
+    return segs;
+  }
+  return { solve, _ctx: ctx, _wing: wingCycles, _cen: cenCycles };
+})();
+
 // ================= OPISY =================
 const STAGES = {
   lbl: {
@@ -969,6 +1244,17 @@ const STAGES = {
     3: { t: 'Obrót narożników', goal: 'Żółty na górze – kostka 2×2 ułożona!', tip: 'Nie obracaj kostki. Nieobrócony narożnik z przodu po prawej, R’ D’ R D aż żółty na górze, potem U.', alg: "R' D' R D" }
   }
 };
+(() => {
+  const pre = 'Kostka zachowuje się już jak 3×3 – obracasz tylko zewnętrzne ściany. ';
+  const c = { t: 'Środki', goal: 'Metoda redukcji, krok 1: ułóż 6 środków – wszystkie pola środkowe każdej ściany w jednym kolorze (biały, żółty, potem boczne).', tip: 'Ruch szeroki (Rw = dwie warstwy naraz) przenosi pola środka między ścianami. Wzór „szeroki → obrót ściany → szeroki z powrotem” wnosi pola bez psucia gotowych środków. Gdy brakuje miejsca, używa się komutatora (8 ruchów), który zamienia tylko trzy pola.', alg: null };
+  const e = { t: 'Parowanie krawędzi', goal: 'Krok 2: połącz części każdej krawędzi w jeden blok (4×4: dwie części, 5×5: środek + dwa skrzydełka).', tip: 'Ustaw pasujące części w sąsiednich pionowych krawędziach na tej samej wysokości i przesuń warstwę (Uw lub Dw) – części się łączą. Zanim cofniesz warstwę, podmień gotową krawędź na niesparowaną (np. R U R’), inaczej cofnięcie ją rozerwie. Końcówkę robi komutator, a na 5×5 czasem algorytm parzystości.', alg: null };
+  const par = { 4: ' <b>Parzystość OLL (4×4):</b> jeśli żółtych krawędzi na górze jest nieparzyście wiele, wykonaj długi algorytm parzystości.', 5: ' <b>Parzystość PLL (4×4):</b> jeśli zostają do zamiany tylko dwie krawędzie, wykonaj 2R2 U2 2R2 Uw2 2R2 Uw2.' };
+  const parC = { 3: par[4], 4: par[5] };
+  for (const [k, src, p] of [['big-lbl', STAGES.lbl, par], ['big-cfop', STAGES.cfop, parC]]) {
+    STAGES[k] = { 1: c, 2: e };
+    for (const i in src) STAGES[k][+i + 2] = Object.assign({}, src[i], { tip: pre + src[i].tip + (p[i] || '') });
+  }
+})();
 const FACE_PL = { R: 'prawa', L: 'lewa', U: 'górna', D: 'dolna', F: 'przednia', B: 'tylna' };
 function describe(m) {
   const sp = /^(\d*)([URFDLBurfdlbMESxyz])(w?)(2'|2|'|)$/.exec(m); if (!sp) return '';
@@ -1098,27 +1384,43 @@ function padMoves(faces) { const out = []; for (const sfx of ['', "'", '2']) for
 const Learn = (() => {
   let N = store.get('lN', 3), method = store.get('lMethod', 'lbl');
   let scramble = [], startCube, cube, segs = [], flat = [], pos = 0, playing = false, waitUntil = 0, freeMoves = [];
-  const kind = () => N === 2 ? 'two' : N === 3 ? method : null;
-  const solvable = () => N <= 3;
+  const kind = () => N === 2 ? 'two' : N === 3 ? method : 'big-' + method;
+  let failed = false, loading = false, tok = 0;
+  const solvable = () => !failed;
   sizeSeg($('lSize'), N, n => { N = n; store.set('lN', N); newScramble(); });
   $('lMethod').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; method = b.dataset.m; store.set('lMethod', method); updMethodSeg(); load(scramble); };
-  function updMethodSeg() { $('lMethod').querySelectorAll('button').forEach(b => { b.classList.toggle('on', N === 3 ? b.dataset.m === method : (N === 2 && b.dataset.m === 'lbl')); b.disabled = N !== 3; }); }
+  function updMethodSeg() { $('lMethod').querySelectorAll('button').forEach(b => { b.classList.toggle('on', N >= 3 ? b.dataset.m === method : b.dataset.m === 'lbl'); b.disabled = N < 3; }); }
   function newScramble() { load(randomScramble(N)); }
   function load(scr) {
-    pause(); scramble = scr; updMethodSeg();
+    pause(); Viewer.cancel(); scramble = scr; updMethodSeg(); failed = false;
     startCube = new Cube(N); startCube.seq(scramble);
-    $('lScr').textContent = scramble.join(' ');
+    $('lScr').textContent = scramble.length ? scramble.join(' ') : '(ułożona)';
+    const my = ++tok;
+    const go = () => {
+      if (my !== tok) return;
+      try { segs = N === 2 ? solve2x2(scramble) : N === 3 ? (method === 'cfop' ? solveFridrich(startCube) : solveLBL(startCube)) : Big.solve(N, scramble, method); }
+      catch (e) { failed = true; }
+      loading = false; layout();
+    };
+    if (N >= 4) { loading = true; cube = startCube.clone(); if (TAB === 'learn') Viewer.sync(cube);
+      $('learnSolve').style.display = ''; $('learnFree').style.display = 'none';
+      $('chips').innerHTML = ''; $('stageCard').innerHTML = '<h2>⏳ Obliczam rozwiązanie…</h2><p>Kostka ' + N + '×' + N + ' – to potrwa chwilę.</p>';
+      $('segLabel').textContent = ''; $('segMoves').innerHTML = ''; $('cnt').textContent = ''; showBig('', '');
+      setTimeout(go, 60); }
+    else go();
+  }
+  function layout() {
     const sv = solvable();
     $('learnSolve').style.display = sv ? '' : 'none'; $('learnFree').style.display = sv ? 'none' : '';
     $('solCard').style.display = sv ? '' : 'none'; $('bRestart').style.display = sv ? '' : 'none';
     if (TAB === 'learn') $('barLearn').style.display = sv ? '' : 'none';
     if (sv) {
-      segs = N === 2 ? solve2x2(scramble) : (method === 'cfop' ? solveFridrich(startCube) : solveLBL(startCube));
       flat = []; segs.forEach((s, i) => { s.start = flat.length; s.moves.forEach((m, j) => flat.push({ m, seg: i, j })); });
       buildSolution(); jumpTo(0);
     } else { freeMoves = []; cube = startCube.clone(); if (TAB === 'learn') Viewer.sync(cube); renderFree(); showBig('', ''); Viewer.setPhi(1.02); }
   }
   function jumpTo(p) {
+    if (loading) return;
     Viewer.cancel(); pos = Math.max(0, Math.min(flat.length, p));
     cube = startCube.clone(); for (let i = 0; i < pos; i++) cube.move(flat[i].m);
     if (TAB === 'learn') Viewer.sync(cube); ui();
@@ -1126,7 +1428,7 @@ const Learn = (() => {
   const curSeg = () => pos < flat.length ? flat[pos].seg : segs.length - 1;
   const dur = () => { const v = +$('speed').value; return 1400 * Math.pow(0.12 / 1.4, v / 100); };
   function step(back) {
-    if (Viewer.busy()) return;
+    if (Viewer.busy() || loading) return;
     const m = back ? invMove(flat[pos - 1].m) : flat[pos].m;
     showBig(back ? m : flat[pos].m, describe(m) + (back ? ' (cofanie)' : ''));
     Viewer.animate(cube, m, dur(), () => { pos += back ? -1 : 1; ui(true); afterStep(); });
@@ -1142,15 +1444,17 @@ const Learn = (() => {
   function setPlaying(v) { playing = v; waitUntil = 0; $('bPlay').textContent = v ? '❚❚' : '▶'; }
   function pause() { setPlaying(false); }
   function ui(keepBig) {
-    const k = kind(); const S = STAGES[k]; const nSt = Object.keys(S).length;
+    if (loading || !solvable()) return;
+    const k = kind(), big = k.startsWith('big'), k3 = big ? k.slice(4) : k; const S = STAGES[k]; const nSt = Object.keys(S).length;
     const si = curSeg(), seg = segs[si]; const stage = pos >= flat.length ? nSt + 1 : seg.stage;
-    Viewer.setPhi(k === 'cfop' ? (stage === 1 ? 2.05 : stage === 2 ? 1.25 : 1.0) : (k === 'two' ? (stage === 1 ? 2.05 : 1.0) : (stage <= 2 ? 2.05 : 1.0)));
+    const s3 = big ? stage - 2 : stage;
+    Viewer.setPhi(big && stage <= 2 ? 1.02 : k3 === 'cfop' ? (s3 === 1 ? 2.05 : s3 === 2 ? 1.25 : 1.0) : (k3 === 'two' ? (s3 === 1 ? 2.05 : 1.0) : (s3 <= 2 ? 2.05 : 1.0)));
     const ch = $('chips'); ch.innerHTML = '';
     for (let i = 1; i <= nSt; i++) { const d = document.createElement('div'); d.className = 'chip' + (i < stage ? ' done' : i === stage ? ' cur' : ''); d.textContent = i; d.title = S[i].t;
       d.onclick = () => { pause(); const s = segs.find(x => x.stage >= i); jumpTo(s ? s.start : flat.length); }; ch.appendChild(d); }
     const sc = $('stageCard');
-    if (stage > nSt) sc.innerHTML = `<h2>🎉 Ułożona!</h2><p>Kostka ${N}×${N} ułożona w <b>${flat.length}</b> ruchach (${k === 'cfop' ? 'Fridrich' : 'metoda warstwowa'}). Wylosuj nowe pomieszanie i powtarzaj na prawdziwej kostce.</p>`;
-    else { const st = S[stage]; const alg = st.alg || (seg.caseName ? `${seg.caseName}: ${seg.alg}` : (k === 'cfop' && stage === 2 && seg.alg ? seg.alg : null));
+    if (stage > nSt) sc.innerHTML = `<h2>🎉 Ułożona!</h2><p>Kostka ${N}×${N} ułożona w <b>${flat.length}</b> ruchach (${(big ? 'redukcja + ' : '') + (k3 === 'cfop' ? 'Fridrich' : 'metoda warstwowa')}). Wylosuj nowe pomieszanie i powtarzaj na prawdziwej kostce.</p>`;
+    else { const st = S[stage]; const alg = big && seg.alg && (stage <= 2 || seg.parity) ? seg.alg : (st.alg || (seg.caseName ? `${seg.caseName}: ${seg.alg}` : (k3 === 'cfop' && s3 === 2 && seg.alg ? seg.alg : null)));
       sc.innerHTML = `<div class="lbl">Etap ${stage} z ${nSt}</div><h2>${st.t}</h2><p>🎯 ${st.goal}</p>${alg ? `<div class="alg">${alg}</div>` : ''}<p>💡 ${st.tip}</p>`; }
     const ml = $('segMoves'); ml.innerHTML = '';
     if (pos >= flat.length) $('segLabel').textContent = 'Koniec – kostka ułożona ✔';
@@ -1184,11 +1488,11 @@ const Learn = (() => {
   $('fReset').onclick = () => { Viewer.cancel(); scramble = []; $('lScr').textContent = '(ułożona)'; startCube = new Cube(N); cube = startCube.clone(); freeMoves = []; Viewer.sync(cube); renderFreeMoves(); };
   $('fUndo').onclick = () => { if (Viewer.busy() || !freeMoves.length) return; const m = invMove(freeMoves.pop()); Viewer.animate(cube, m, 200, renderFreeMoves); };
   // przyciski
-  $('bPlay').onclick = () => { if (!solvable()) return; if (pos >= flat.length) jumpTo(0); setPlaying(!playing); };
+  $('bPlay').onclick = () => { if (!solvable() || loading) return; if (pos >= flat.length) jumpTo(0); setPlaying(!playing); };
   $('bFwd').onclick = () => { pause(); if (pos < flat.length) step(false); };
   $('bBack').onclick = () => { pause(); if (pos > 0) step(true); };
-  $('bNextSeg').onclick = () => { pause(); if (Viewer.busy()) return; const s = segs[curSeg() + 1]; jumpTo(s ? s.start : flat.length); };
-  $('bPrevSeg').onclick = () => { pause(); if (Viewer.busy()) return; const si = curSeg(), s = segs[si];
+  $('bNextSeg').onclick = () => { pause(); if (Viewer.busy() || loading) return; const s = segs[curSeg() + 1]; jumpTo(s ? s.start : flat.length); };
+  $('bPrevSeg').onclick = () => { pause(); if (Viewer.busy() || loading) return; const si = curSeg(), s = segs[si];
     if (pos >= flat.length) jumpTo(segs[segs.length - 1].start); else if (pos > s.start) jumpTo(s.start); else if (si > 0) jumpTo(segs[si - 1].start); };
   $('bNew').onclick = () => newScramble();
   $('bRestart').onclick = () => { pause(); jumpTo(0); };
@@ -1199,7 +1503,7 @@ const Learn = (() => {
   };
   addEventListener('keydown', e => { if (TAB !== 'learn' || e.target.tagName === 'INPUT') return;
     if (e.key === ' ') { e.preventDefault(); $('bPlay').click(); } if (e.key === 'ArrowRight') $('bFwd').click(); if (e.key === 'ArrowLeft') $('bBack').click(); });
-  return { init() { newScramble(); }, show() { if (cube) Viewer.sync(cube); if (solvable()) ui(); else { showBig('', ''); Viewer.setPhi(1.02); } }, pause, solvable };
+  return { init() { newScramble(); }, show() { if (cube) Viewer.sync(cube); if (loading) return; if (solvable()) ui(); else { showBig('', ''); Viewer.setPhi(1.02); } }, pause, solvable };
 })();
 
 // ================= TIMER =================
