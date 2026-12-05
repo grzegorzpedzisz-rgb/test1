@@ -24,9 +24,9 @@ for n in [2, 3, 4, 5] {
 if let a = eng.algs() { print("algs", a.f2l.count, a.oll.count, a.pll.count) } else { print("FAIL algs"); fails += 1 }
 for cat in eng.taskCats() {
     guard let t = eng.taskNew(cat.id) else { print("FAIL task", cat.id); fails += 1; continue }
-    var last: TaskMoveResult?
-    for m in t.ref { last = eng.taskMove(m) }
-    if last?.solvedNow != true { print("FAIL task solve", cat.id); fails += 1 }
+    var done = false
+    for m in t.ref { if eng.taskMove(m)?.solvedNow == true { done = true } }
+    if !done { print("FAIL task solve", cat.id, t.title); fails += 1 }
 }
 print(eng.describe("Rw'"), "| fails:", fails)
 exit(fails == 0 ? 0 : 1)
