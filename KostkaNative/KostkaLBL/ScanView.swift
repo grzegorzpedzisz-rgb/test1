@@ -13,6 +13,7 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private let queue = DispatchQueue(label: "kostka.camera")
     private var configured = false
     private var lastTime: CFAbsoluteTime = 0
+    private var device: AVCaptureDevice?
 
     func start(completion: @escaping (Bool) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { ok in
@@ -37,9 +38,23 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         }
     }
 
+    /// Blokuje balans bieli po pierwszej ściance, żeby kolory kolejnych ścianek były porównywalne.
+    func lockWhiteBalance(_ lock: Bool) {
+        queue.async {
+            guard let d = self.device, (try? d.lockForConfiguration()) != nil else { return }
+            if lock, d.isWhiteBalanceModeSupported(.locked) {
+                d.whiteBalanceMode = .locked
+            } else if !lock, d.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+                d.whiteBalanceMode = .continuousAutoWhiteBalance
+            }
+            d.unlockForConfiguration()
+        }
+    }
+
     private func configure() -> Bool {
         guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let input = try? AVCaptureDeviceInput(device: dev), session.canAddInput(input) else { return false }
+        device = dev
         session.beginConfiguration()
         session.sessionPreset = .vga640x480
         session.addInput(input)
@@ -75,19 +90,25 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         for r in 0..<3 {
             for c in 0..<3 {
                 let cx = Int(x0 + (Double(c) + 0.5) * cell), cy = Int(y0 + (Double(r) + 0.5) * cell)
-                var sr = 0, sg = 0, sb = 0, n = 0
+                // mediana z fragmentu pola – odporna na odblaski i krawędzie naklejek
+                var rs: [UInt8] = [], gs: [UInt8] = [], bs: [UInt8] = []
                 var y = max(0, cy - half)
                 while y < min(h, cy + half) {
                     var x = max(0, cx - half)
                     while x < min(w, cx + half) {
                         let o = y * bpr + x * 4
-                        sb += Int(p[o]); sg += Int(p[o + 1]); sr += Int(p[o + 2]); n += 1
+                        bs.append(p[o]); gs.append(p[o + 1]); rs.append(p[o + 2])
                         x += 3
                     }
                     y += 3
                 }
-                let d = Float(max(1, n)) * 255
-                out.append(SIMD3(Float(sr) / d, Float(sg) / d, Float(sb) / d))
+                if rs.isEmpty {
+                    out.append(SIMD3(0, 0, 0))
+                } else {
+                    rs.sort(); gs.sort(); bs.sort()
+                    let m = rs.count / 2
+                    out.append(SIMD3(Float(rs[m]) / 255, Float(gs[m]) / 255, Float(bs[m]) / 255))
+                }
             }
         }
         let samples = out
@@ -153,6 +174,8 @@ final class ScanModel: ObservableObject {
     @Published private(set) var labels: [[Int]] = (0..<6).map { Array(repeating: $0, count: 9) }
     @Published private(set) var cameraState = 0   // 0 = uruchamianie, 1 = działa, 2 = niedostępny
     @Published private(set) var error: String?
+    /// Kolory właśnie zeskanowanej ścianki, czekające na potwierdzenie użytkownika.
+    @Published private(set) var pending: [Int]?
     @Published var selected = 0
     @Published private(set) var method = "lbl"
     @Published private(set) var segs: [Segment] = []
@@ -197,29 +220,81 @@ final class ScanModel: ObservableObject {
         }
     }
 
-    /// Zapisuje bieżącą ściankę z aparatu.
-    func capture() {
-        guard phase == .scanning, live.count == 9 else { return }
-        samples.append(live)
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        if samples.count == 6 {
-            classify()
-            camera.stop()
-            phase = .review
-        } else {
-            faceIndex = samples.count
+    /// Typowe kolory naklejek (G, O, B, R, Y, W) – używane, zanim aparat zobaczy dany środek.
+    private static let priors: [SIMD3<Float>] = [
+        SIMD3(0.10, 0.60, 0.25), SIMD3(0.95, 0.45, 0.10), SIMD3(0.10, 0.30, 0.75),
+        SIMD3(0.75, 0.12, 0.12), SIMD3(0.85, 0.80, 0.15), SIMD3(0.85, 0.85, 0.85),
+    ]
+
+    /// Kolory odniesienia: zeskanowane środki, a dla pozostałych – wartości typowe skorygowane o oświetlenie.
+    private func references(with current: [SIMD3<Float>], face f: Int) -> [SIMD3<Float>] {
+        var known: [Int: SIMD3<Float>] = [:]
+        for (i, smp) in samples.enumerated() where i != f { known[i] = lab(smp[4]) }
+        known[f] = lab(current[4])
+        var shift = SIMD3<Float>(0, 0, 0)
+        for (k, v) in known { shift += v - lab(ScanModel.priors[k]) }
+        shift /= Float(max(1, known.count))
+        return (0..<6).map { known[$0] ?? (lab(ScanModel.priors[$0]) + shift) }
+    }
+
+    private func classifyFace(_ smp: [SIMD3<Float>], face f: Int) -> [Int] {
+        let refs = references(with: smp, face: f)
+        return (0..<9).map { i in
+            if i == 4 { return f }
+            let v = lab(smp[i])
+            return (0..<6).min { simd_distance(v, refs[$0]) < simd_distance(v, refs[$1]) } ?? f
         }
     }
 
+    /// Zapisuje bieżącą ściankę z aparatu i prosi o potwierdzenie kolorów.
+    func capture() {
+        guard phase == .scanning, pending == nil, live.count == 9 else { return }
+        let f = faceIndex
+        if samples.count > f { samples.removeSubrange(f...) }
+        samples.append(live)
+        pending = classifyFace(live, face: f)
+        if f == 0 { camera.lockWhiteBalance(true) }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    /// Użytkownik potwierdził kolory ścianki.
+    func confirm() {
+        guard let p = pending else { return }
+        labels[faceIndex] = p
+        pending = nil
+        if faceIndex == 5 {
+            camera.stop()
+            phase = .review
+        } else {
+            faceIndex += 1
+        }
+    }
+
+    /// Powtórzenie skanu bieżącej ścianki.
+    func retake() {
+        guard pending != nil else { return }
+        pending = nil
+        if samples.count > faceIndex { samples.removeSubrange(faceIndex...) }
+    }
+
+    func paintPending(_ i: Int) {
+        guard i != 4, pending != nil else { return }
+        pending?[i] = selected
+    }
+
+    /// Powrót do poprzedniej ścianki (skan od nowa).
     func back() {
-        guard phase == .scanning, !samples.isEmpty else { return }
-        samples.removeLast()
-        faceIndex = samples.count
+        guard phase == .scanning, faceIndex > 0 else { return }
+        pending = nil
+        faceIndex -= 1
+        if samples.count > faceIndex { samples.removeSubrange(faceIndex...) }
     }
 
     func restart() {
         samples = []
         faceIndex = 0
+        pending = nil
+        camera.lockWhiteBalance(false)
         error = nil
         segs = []
         labels = (0..<6).map { Array(repeating: $0, count: 9) }
@@ -231,6 +306,7 @@ final class ScanModel: ObservableObject {
     func manual() {
         camera.stop()
         samples = []
+        pending = nil
         error = nil
         labels = (0..<6).map { Array(repeating: $0, count: 9) }
         phase = .review
@@ -241,26 +317,6 @@ final class ScanModel: ObservableObject {
         guard s.count == 54 else { return }
         labels = (0..<6).map { f in (0..<9).map { i in ScanModel.faces.firstIndex(of: s[f * 9 + i]) ?? f } }
         phase = .review
-    }
-
-    /// Przypisuje każde pole do najbliższego koloru środka, pilnując 9 pól na kolor.
-    private func classify() {
-        let centers = samples.map { lab($0[4]) }
-        var pairs: [(Float, Int, Int, Int)] = []
-        for f in 0..<6 {
-            for i in 0..<9 where i != 4 {
-                let v = lab(samples[f][i])
-                for k in 0..<6 { pairs.append((simd_distance(v, centers[k]), f, i, k)) }
-            }
-        }
-        pairs.sort { $0.0 < $1.0 }
-        var out: [[Int]] = (0..<6).map { f in Array(repeating: -1, count: 9).enumerated().map { $0.offset == 4 ? f : -1 } }
-        var cap = Array(repeating: 8, count: 6)
-        for (_, f, i, k) in pairs where out[f][i] < 0 && cap[k] > 0 {
-            out[f][i] = k
-            cap[k] -= 1
-        }
-        labels = out
     }
 
     func paint(_ f: Int, _ i: Int) {
@@ -318,7 +374,10 @@ struct ScanStage: View {
     var body: some View {
         ZStack {
             Theme.bg
-            if model.phase == .scanning {
+            if model.phase == .scanning, let p = model.pending {
+                FaceGrid(labels: p) { model.paintPending($0) }
+                    .padding(24)
+            } else if model.phase == .scanning {
                 cameraView
             } else {
                 CubeNet(model: model).padding(12)
@@ -374,6 +433,35 @@ struct ScanStage: View {
     }
 }
 
+/// Jedna ścianka 3×3 w dużym powiększeniu (do potwierdzenia po skanie).
+struct FaceGrid: View {
+    let labels: [Int]
+    let tap: (Int) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height), cell = side / 3
+            VStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { r in
+                    HStack(spacing: 0) {
+                        ForEach(0..<3, id: \.self) { c in
+                            let i = r * 3 + c
+                            RoundedRectangle(cornerRadius: cell * 0.16)
+                                .fill(Color(uiColor: CubeRenderer.uiColor(ScanModel.colors[max(0, min(5, labels[i]))])))
+                                .overlay(i == 4 ? Circle().fill(Color.black.opacity(0.35)).frame(width: cell * 0.22) : nil)
+                                .padding(cell * 0.05)
+                                .frame(width: cell, height: cell)
+                                .onTapGesture { tap(i) }
+                        }
+                    }
+                }
+            }
+            .frame(width: side, height: side)
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+
 /// Rozłożona kostka (siatka w kształcie krzyża); stuknięcie pola zmienia jego kolor.
 struct CubeNet: View {
     @ObservedObject var model: ScanModel
@@ -419,7 +507,58 @@ struct ScanPanel: View {
         .background(Theme.bg)
     }
 
+    private var palette: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<6, id: \.self) { k in
+                Button(action: { model.selected = k }) {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color(uiColor: CubeRenderer.uiColor(ScanModel.colors[k])))
+                        .frame(height: 36)
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(model.selected == k ? Color.white : Color.clear, lineWidth: 3))
+                }
+                .accessibilityLabel(ScanModel.colorNames[k])
+            }
+        }
+    }
+
+    @ViewBuilder private var confirming: some View {
+        Card {
+            sectionLabel("ŚCIANKA \(model.faceIndex + 1) Z 6 – SPRAWDŹ")
+            Text("Czy kolory są dobrze odczytane?").font(.title3.weight(.bold))
+            Text("Porównaj obraz u góry ze ścianką kostki. Pojedyncze pole poprawisz, wybierając kolor poniżej i stukając w nie.")
+                .font(.subheadline)
+            palette
+            HStack(spacing: 8) {
+                Button(action: { model.retake() }) {
+                    Label("Powtórz skan", systemImage: "arrow.counterclockwise")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered)
+                .tint(Theme.accent)
+                Button(action: { model.confirm() }) {
+                    Label(model.faceIndex == 5 ? "Tak, koniec" : "Tak, dalej", systemImage: "checkmark")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
+                .foregroundColor(.black)
+            }
+        }
+    }
+
     @ViewBuilder private var scanning: some View {
+        if model.pending != nil {
+            confirming
+        } else {
+            scanInstructions
+        }
+    }
+
+    @ViewBuilder private var scanInstructions: some View {
         Card {
             sectionLabel("ŚCIANKA \(model.faceIndex + 1) Z 6")
             Text(md(ScanModel.steps[min(5, model.faceIndex)])).font(.subheadline)
@@ -441,7 +580,7 @@ struct ScanPanel: View {
             .foregroundColor(.black)
             .disabled(model.cameraState != 1 || model.live.count != 9)
             HStack {
-                Button(action: { model.back() }) { Label("Cofnij ściankę", systemImage: "arrow.uturn.backward") }
+                Button(action: { model.back() }) { Label("Poprzednia ścianka", systemImage: "arrow.uturn.backward") }
                     .disabled(model.faceIndex == 0)
                 Button(action: { model.manual() }) { Label("Wprowadź ręcznie", systemImage: "hand.tap.fill") }
             }
@@ -450,7 +589,7 @@ struct ScanPanel: View {
         }
         Card {
             Text("Wskazówki").font(.subheadline.weight(.bold))
-            Text("• Cała ścianka ma wypełniać białą ramkę, każde pole w swojej kratce.\n• Dobre, równe światło; unikaj odblasków na naklejkach.\n• Kółka w kratkach pokazują kolor, który widzi aparat.\n• Po zeskanowaniu możesz poprawić każde pole ręcznie.")
+            Text("• Cała ścianka ma wypełniać białą ramkę, każde pole w swojej kratce.\n• Dobre, równe światło; unikaj odblasków na naklejkach.\n• Kółka w kratkach pokazują kolor, który widzi aparat.\n• Po każdej ściance sprawdzasz odczyt i możesz powtórzyć skan albo poprawić pole.")
                 .font(.caption)
                 .foregroundColor(Theme.muted)
         }
