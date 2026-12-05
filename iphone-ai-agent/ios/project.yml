@@ -1,0 +1,26 @@
+# Zapasowy sposób wygenerowania projektu, gdyby iPhoneAgent.xcodeproj nie otworzył się w Twoim Xcode:
+#   brew install xcodegen && cd ios && xcodegen generate
+name: iPhoneAgent
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  iPhoneAgent:
+    type: application
+    platform: iOS
+    sources: [iPhoneAgent]
+    info:
+      path: Config/Info.plist
+      properties:
+        CFBundleDisplayName: AI Agent
+        UILaunchScreen: {}
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        LSApplicationQueriesSchemes: [comgooglemaps]
+        NSLocalNetworkUsageDescription: Aplikacja łączy się z serwerem agenta na Twoim Macu w sieci lokalnej.
+        NSMicrophoneUsageDescription: Mikrofon służy do wydawania poleceń głosowych agentowi.
+        NSSpeechRecognitionUsageDescription: Rozpoznawanie mowy zamienia Twoje polecenia głosowe na tekst.
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.example.iPhoneAgent
+      SWIFT_VERSION: "5.0"
+      TARGETED_DEVICE_FAMILY: "1"
+      CODE_SIGN_STYLE: Automatic

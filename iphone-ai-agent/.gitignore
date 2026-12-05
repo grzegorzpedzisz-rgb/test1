@@ -1,0 +1,20 @@
+# Sekrety — nigdy nie commituj
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.DS_Store
+
+# Token dostępu generowany przez serwer
+mac-agent/.token
