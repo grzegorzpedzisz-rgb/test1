@@ -30,6 +30,7 @@ struct CubeSceneView: UIViewRepresentable {
         v.antialiasingMode = .multisampling4X
         v.allowsCameraControl = false
         v.preferredFramesPerSecond = 60
+        v.rendersContinuously = true
 
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
         v.addGestureRecognizer(pan)

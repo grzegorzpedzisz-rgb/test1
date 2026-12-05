@@ -59,7 +59,7 @@ final class CubeModel: ObservableObject {
         let saved = d.string(forKey: "scramble").map(parseSeq) ?? []
         let savedPos = d.integer(forKey: "pos")
         let size = n
-        let valid = !saved.isEmpty && saved.allSatisfy { moveSpec(size, $0) != nil }
+        let valid = !saved.isEmpty && d.string(forKey: "scrambleFor") == "\(n)-\(method)" && saved.allSatisfy { moveSpec(size, $0) != nil }
         load(valid ? saved : engine.scramble(n), at: valid ? savedPos : 0)
     }
 
@@ -151,6 +151,7 @@ final class CubeModel: ObservableObject {
             self.flat = flat
             self.loading = false
             UserDefaults.standard.set(scr.joined(separator: " "), forKey: "scramble")
+            UserDefaults.standard.set("\(size)-\(self.method)", forKey: "scrambleFor")
             self.jumpTo(startPos)
         }
     }
