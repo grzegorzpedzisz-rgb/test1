@@ -1,0 +1,32 @@
+import Foundation
+
+let src = try! String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
+let eng = Engine(source: src)
+var fails = 0
+for n in [2, 3, 4, 5] {
+    for method in ["lbl", "cfop"] {
+        var total = 0
+        for _ in 0..<6 {
+            let scr = eng.scramble(n)
+            guard let r = eng.solveSync(n: n, method: method, scramble: scr), r.ok, !r.stages.isEmpty else {
+                print("FAIL solve", n, method, scr.joined(separator: " "), eng.lastError ?? ""); fails += 1; continue
+            }
+            var c = NCube(n)
+            for m in scr { guard moveSpec(n, m) != nil else { print("BAD TOKEN", m); fails += 1; break }; c.move(m) }
+            if c.solved { print("scramble did nothing?") }
+            for s in r.segs { for m in s.moves { if moveSpec(n, m) == nil { print("BAD TOKEN", m); fails += 1 }; c.move(m) } }
+            if !c.solved { print("NOT SOLVED", n, method); fails += 1 }
+            total += r.segs.reduce(0) { $0 + $1.moves.count }
+        }
+        print(n, method, "avg moves", total / 6)
+    }
+}
+if let a = eng.algs() { print("algs", a.f2l.count, a.oll.count, a.pll.count) } else { print("FAIL algs"); fails += 1 }
+for cat in eng.taskCats() {
+    guard let t = eng.taskNew(cat.id) else { print("FAIL task", cat.id); fails += 1; continue }
+    var last: TaskMoveResult?
+    for m in t.ref { last = eng.taskMove(m) }
+    if last?.solvedNow != true { print("FAIL task solve", cat.id); fails += 1 }
+}
+print(eng.describe("Rw'"), "| fails:", fails)
+exit(fails == 0 ? 0 : 1)
