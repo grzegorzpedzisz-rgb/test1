@@ -27,7 +27,7 @@ struct CubeSceneView: UIViewRepresentable {
         v.scene = renderer.scene
         v.pointOfView = renderer.cameraNode
         v.backgroundColor = CubeRenderer.background
-        v.antialiasingMode = .multisampling4X
+        v.antialiasingMode = UserDefaults.standard.bool(forKey: "dbgNoAA") ? .none : .multisampling4X
         v.allowsCameraControl = false
         v.preferredFramesPerSecond = 60
         v.rendersContinuously = true
@@ -162,32 +162,32 @@ struct ContentView: View {
 
     private var stage: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                CubeSceneView(renderer: app.renderer)
-                Group {
-                    switch app.tab {
-                    case .learn: LearnBig(model: app.learn, mini: mini)
-                    case .task: TaskBig(model: app.task, mini: mini)
-                    case .algs: AlgBig(model: app.algs, mini: mini)
-                    case .timer: EmptyView()
+            CubeSceneView(renderer: app.renderer)
+                .overlay(alignment: .topLeading) {
+                    Group {
+                        switch app.tab {
+                        case .learn: LearnBig(model: app.learn, mini: mini)
+                        case .task: TaskBig(model: app.task, mini: mini)
+                        case .algs: AlgBig(model: app.algs, mini: mini)
+                        case .timer: EmptyView()
+                        }
                     }
+                    .padding(.top, 8)
+                    .padding(.leading, 10)
+                    .allowsHitTesting(false)
                 }
-                .padding(.top, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 10)
-                .allowsHitTesting(false)
-                Button(action: { withAnimation(.easeInOut(duration: 0.25)) { mini.toggle() } }) {
-                    Image(systemName: mini ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
-                        .font(.subheadline.weight(.bold))
-                        .frame(width: 36, height: 32)
-                        .background(Theme.card2.opacity(0.85))
-                        .foregroundColor(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(alignment: .topTrailing) {
+                    Button(action: { withAnimation(.easeInOut(duration: 0.25)) { mini.toggle() } }) {
+                        Image(systemName: mini ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+                            .font(.subheadline.weight(.bold))
+                            .frame(width: 36, height: 32)
+                            .background(Theme.card2.opacity(0.85))
+                            .foregroundColor(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                    }
+                    .accessibilityLabel(mini ? "Powiększ kostkę" : "Zmniejsz kostkę")
+                    .padding(8)
                 }
-                .accessibilityLabel(mini ? "Powiększ kostkę" : "Zmniejsz kostkę")
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(8)
-            }
             switch app.tab {
             case .learn: ControlsView(model: app.learn)
             case .algs: AlgControls(model: app.algs)
