@@ -129,6 +129,7 @@ final class AppState: ObservableObject {
 struct ContentView: View {
     @StateObject private var app = AppState()
     @AppStorage("mini") private var mini = false
+    @AppStorage("dbgFrac") private var dbgFrac = 0.0
 
     var body: some View {
         GeometryReader { geo in
@@ -147,7 +148,7 @@ struct ContentView: View {
                 } else {
                     VStack(spacing: 0) {
                         stage
-                            .frame(height: geo.size.height * (mini ? 0.24 : (app.tab == .timer ? 0.34 : 0.50)))
+                            .frame(height: geo.size.height * (dbgFrac > 0 ? dbgFrac : (mini ? 0.24 : (app.tab == .timer ? 0.34 : 0.50))))
                         tabBar
                         panel
                     }

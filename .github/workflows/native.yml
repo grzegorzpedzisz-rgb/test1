@@ -28,12 +28,12 @@ jobs:
           BID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
           mkdir -p /tmp/shots
           shot() { name=$1; shift; xcrun simctl terminate "$DEV" "$BID" 2>/dev/null || true; xcrun simctl launch "$DEV" "$BID" "$@"; sleep 9; xcrun simctl io "$DEV" screenshot "/tmp/shots/$name.png"; }
-          shot learn3 -size 3 -method lbl
-          shot learn5 -size 5 -method cfop
-          shot mini -size 4 -method lbl -mini YES
-          shot timer -startTab timer
-          shot task -startTab task
-          shot algs -startTab algs
+          shot a_learn34 -size 3 -method lbl -dbgFrac 0.34
+          shot b_learn24 -size 3 -method lbl -dbgFrac 0.24
+          shot c_timer50 -startTab timer -dbgFrac 0.5
+          shot d_mini3 -size 3 -method lbl -mini YES
+          shot e_task34 -startTab task -dbgFrac 0.34
+          shot f_learn40 -size 3 -method lbl -dbgFrac 0.40
       - name: Publish screenshots
         run: |
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
