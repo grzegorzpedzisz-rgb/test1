@@ -28,5 +28,13 @@ for cat in eng.taskCats() {
     for m in t.ref { if eng.taskMove(m)?.solvedNow == true { done = true } }
     if !done { print("FAIL task solve", cat.id, t.title); fails += 1 }
 }
+for _ in 0..<20 {
+    let scr = eng.scramble(3), str = eng.scanFromScramble(scr)
+    guard let r = eng.scanSolve(str), r.ok, let back = r.scramble, eng.scanFromScramble(parseSeq(back)) == str else { print("FAIL scan"); fails += 1; continue }
+    var c = NCube(3); c.seq(parseSeq(back))
+    guard let sol = eng.solveSync(n: 3, method: "cfop", scramble: parseSeq(back)), sol.ok else { print("FAIL scan solve"); fails += 1; continue }
+    for s in sol.segs { c.seq(s.moves) }
+    if !c.solved { print("FAIL scan replay"); fails += 1 }
+}
 print(eng.describe("Rw'"), "| fails:", fails)
 exit(fails == 0 ? 0 : 1)

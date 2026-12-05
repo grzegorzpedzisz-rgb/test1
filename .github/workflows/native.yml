@@ -33,6 +33,8 @@ jobs:
           shot timer -startTab timer
           shot task -startTab task
           shot algs -startTab algs
+          shot scan -startTab scan
+          shot scanreview -startTab scan -scanDemo YES
       - name: Publish screenshots
         run: |
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"

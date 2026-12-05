@@ -21,6 +21,7 @@ final class CubeModel: ObservableObject {
     @Published private(set) var method = "lbl"
     @Published private(set) var stages: [StageInfo] = []
     @Published private(set) var failed = false
+    @Published private(set) var scanned = false
     @Published private(set) var bigDesc = ""
     @Published var speed: Double = 0.45 {
         didSet { UserDefaults.standard.set(speed, forKey: "speed") }
@@ -41,6 +42,7 @@ final class CubeModel: ObservableObject {
     private var startCube = NCube(3)
     private var cube = NCube(3)
     private var loadToken = 0
+    private var loadingFirst = true
     var active = true
     private var playToken = 0
     private let haptic = UIImpactFeedbackGenerator(style: .light)
@@ -51,6 +53,7 @@ final class CubeModel: ObservableObject {
         let sn = d.integer(forKey: "size")
         if (2...5).contains(sn) { n = sn }
         if d.string(forKey: "method") == "cfop" { method = "cfop" }
+        scanned = d.bool(forKey: "scanned")
         if d.object(forKey: "speed") != nil { speed = d.double(forKey: "speed") }
         if d.object(forKey: "stopAfterStep") != nil { stopAfterStep = d.bool(forKey: "stopAfterStep") }
         if d.object(forKey: "showLabels") != nil { showLabels = d.bool(forKey: "showLabels") }
@@ -102,7 +105,7 @@ final class CubeModel: ObservableObject {
         guard v != method, !loading else { return }
         method = v
         UserDefaults.standard.set(v, forKey: "method")
-        load(scramble)
+        load(scramble, scanned: scanned)
     }
 
     /// Wywoływane przy powrocie na zakładkę „Nauka”.
@@ -121,7 +124,22 @@ final class CubeModel: ObservableObject {
 
     // MARK: Ładowanie
 
-    func load(_ scr: [String], at startPos: Int = 0) {
+    /// Ładuje stan odczytany skanerem (kostka 3×3).
+    func loadScanned(_ scr: [String], method m: String) {
+        n = 3
+        method = m
+        let d = UserDefaults.standard
+        d.set(3, forKey: "size")
+        d.set(m, forKey: "method")
+        load(scr, scanned: true)
+    }
+
+    func load(_ scr: [String], at startPos: Int = 0, scanned sc: Bool? = nil) {
+        if let sc = sc ?? (startPos == 0 && !loadingFirst ? false : nil) {
+            scanned = sc
+            UserDefaults.standard.set(sc, forKey: "scanned")
+        }
+        loadingFirst = false
         setPlaying(false)
         renderer.cancelAnimation()
         animating = false

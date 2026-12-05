@@ -1071,6 +1071,43 @@ const API = (() => {
   function taskHint() { if (!T) return ''; if (solvedFlag) return 'Zadanie już rozwiązane – weź nowe!'; usedHint = true; const k = cube.key();
     if (refMap.has(k)) { const v = refMap.get(k), i = Math.ceil(v); return '💡 Następny ruch: ' + (v % 1 ? baseOf(T.ref[i - 1]) + ' (dokończ obrót o 180°)' : T.ref[i]) + '. Cały algorytm: ' + T.ref.join(' '); }
     let back = 0; for (let i = user.length - 1; i >= 0; i--) { back++; if (user[i].c === 'ok' || i === 0) break; } return '💡 Jesteś poza wzorcem – cofnij ' + back + ' ruch(y) albo zacznij od nowa.'; }
-  return { solve, algs, scramble: N => randomScramble(N).join(' '), describe: m => describe(m), taskCats, taskNew, taskReset, taskMove, taskUndo, taskHint };
+  // ---- skaner: 54 pola w kolejności F, R, B, L, U, D (wierszami, tak jak widzi je aparat) ----
+  const SCAN_FACES = 'FRBLUD', SCAN_COL = { F: 'G', R: 'O', B: 'B', L: 'R', U: 'Y', D: 'W' };
+  const SCAN_NAME = { F: 'przedniej', R: 'prawej', B: 'tylnej', L: 'lewej', U: 'górnej', D: 'dolnej' };
+  function scanCell(f, r, c) {
+    switch (f) {
+      case 'F': return [[c - 1, 1 - r, 1], [0, 0, 1]];
+      case 'R': return [[1, 1 - r, 1 - c], [1, 0, 0]];
+      case 'B': return [[1 - c, 1 - r, -1], [0, 0, -1]];
+      case 'L': return [[-1, 1 - r, c - 1], [-1, 0, 0]];
+      case 'U': return [[c - 1, 1, r - 1], [0, 1, 0]];
+      default: return [[c - 1, -1, 1 - r], [0, -1, 0]];
+    }
+  }
+  const sig = c => c.c.map(q => q.p.join() + ':' + q.st.map(s => s.n.join() + s.col).sort().join('/')).sort().join('|');
+  function scanFromScramble(scr) { const c = new Cube(3); c.seq(parseSeq(scr)); const back = {}; for (const f in SCAN_COL) back[SCAN_COL[f]] = f; let s = '';
+    for (const f of SCAN_FACES) for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) { const [p, n] = scanCell(f, r, k); s += back[c.colorAt(c.at(p), n)]; } return s; }
+  function scanSolve(str) {
+    const bad = msg => J({ ok: false, err: msg });
+    if (!str || str.length !== 54) return bad('Brakuje pól – zeskanuj wszystkie 6 ścianek.');
+    const cnt = {}; for (const ch of str) cnt[ch] = (cnt[ch] || 0) + 1;
+    for (const f of SCAN_FACES) if (cnt[f] !== 9) return bad('Kolor ' + SCAN_NAME[f] + ' ścianki występuje ' + (cnt[f] || 0) + ' razy zamiast 9. Popraw błędnie odczytane pola.');
+    const at = {};
+    SCAN_FACES.split('').forEach((f, fi) => { for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) { const [p, n] = scanCell(f, r, k); at[p.join() + '|' + n.join()] = SCAN_COL[str[fi * 9 + r * 3 + k]]; } });
+    const c = new Cube(3), by = {}, used = new Set(); for (const q of c.c) by[q.st.map(s => s.col).sort().join('')] = q;
+    for (const q0 of new Cube(3).c) { const P = q0.home, st = [];
+      for (let a = 0; a < 3; a++) if (P[a]) { const n = [0, 0, 0]; n[a] = P[a]; st.push({ n, col: at[P.join() + '|' + n.join()] }); }
+      const key = st.map(s => s.col).sort().join(''), q = by[key];
+      if (!q || used.has(key)) return bad('Te kolory nie tworzą prawdziwej kostki (element o kolorach ' + st.map(s => COL_PL[s.col]).join('/') + ' nie istnieje albo się powtarza). Sprawdź odczytane pola.');
+      used.add(key); q.p = P.slice(); q.st = st; }
+    let moves;
+    try { moves = [].concat(...solveLBL(c).map(s => s.moves)); const v = c.clone(); v.seq(moves); if (!v.solved()) throw 0; }
+    catch (e) { return bad('Takiego ułożenia nie da się uzyskać na prawdziwej kostce (obrócony narożnik lub krawędź, albo zamienione dwa elementy). Sprawdź odczytane pola – najczęściej mylą się czerwony z pomarańczowym i biały z żółtym.'); }
+    const inv = invSeq(moves), target = sig(c);
+    for (const a of ['', 'x', 'x2', "x'", 'z', "z'"]) for (const b of ['', 'y', 'y2', "y'"]) { const rot = [a, b].filter(Boolean), t = new Cube(3); t.seq(rot); t.seq(inv);
+      if (sig(t) === target) return J({ ok: true, scramble: simplify([...rot, ...inv]).join(' ') }); }
+    return bad('Nie udało się odtworzyć stanu kostki.');
+  }
+  return { scanSolve, scanFromScramble, solve, algs, scramble: N => randomScramble(N).join(' '), describe: m => describe(m), taskCats, taskNew, taskReset, taskMove, taskUndo, taskHint };
 })();
 globalThis.API = API;

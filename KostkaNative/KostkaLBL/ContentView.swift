@@ -66,7 +66,7 @@ struct CubeSceneView: UIViewRepresentable {
 // MARK: - Stan aplikacji i zakładki
 
 enum AppTab: String, CaseIterable {
-    case learn, timer, task, algs
+    case learn, timer, task, algs, scan
 
     var title: String {
         switch self {
@@ -74,6 +74,7 @@ enum AppTab: String, CaseIterable {
         case .timer: return "Timer"
         case .task: return "Zadania"
         case .algs: return "Algorytmy"
+        case .scan: return "Skaner"
         }
     }
 
@@ -83,6 +84,7 @@ enum AppTab: String, CaseIterable {
         case .timer: return "stopwatch.fill"
         case .task: return "puzzlepiece.fill"
         case .algs: return "books.vertical.fill"
+        case .scan: return "camera.viewfinder"
         }
     }
 }
@@ -93,6 +95,7 @@ final class AppState: ObservableObject {
     let timer: TimerModel
     let task: TaskModel
     let algs: AlgModel
+    let scan = ScanModel()
     @Published private(set) var tab: AppTab = .learn
 
     init() {
@@ -100,6 +103,11 @@ final class AppState: ObservableObject {
         timer = TimerModel(renderer: renderer)
         task = TaskModel(renderer: renderer)
         algs = AlgModel(renderer: renderer)
+        scan.onShow3D = { [weak self] scr, method in
+            guard let self = self else { return }
+            self.learn.loadScanned(scr, method: method)
+            self.select(.learn)
+        }
         // Opcjonalna zakładka startowa (argument uruchomienia: -startTab timer|task|algs).
         if let s = UserDefaults.standard.string(forKey: "startTab"), let t = AppTab(rawValue: s) {
             DispatchQueue.main.async { self.select(t) }
@@ -113,6 +121,7 @@ final class AppState: ObservableObject {
         case .timer: timer.deactivate()
         case .task: task.deactivate()
         case .algs: algs.deactivate()
+        case .scan: scan.deactivate()
         }
         tab = t
         switch t {
@@ -120,6 +129,7 @@ final class AppState: ObservableObject {
         case .timer: timer.activate()
         case .task: task.activate()
         case .algs: algs.activate()
+        case .scan: scan.activate()
         }
     }
 }
@@ -162,13 +172,16 @@ struct ContentView: View {
     private var stage: some View {
         VStack(spacing: 0) {
             CubeSceneView(renderer: app.renderer)
+                .overlay {
+                    if app.tab == .scan { ScanStage(model: app.scan) }
+                }
                 .overlay(alignment: .topLeading) {
                     Group {
                         switch app.tab {
                         case .learn: LearnBig(model: app.learn, mini: mini)
                         case .task: TaskBig(model: app.task, mini: mini)
                         case .algs: AlgBig(model: app.algs, mini: mini)
-                        case .timer: EmptyView()
+                        case .timer, .scan: EmptyView()
                         }
                     }
                     .padding(.top, 8)
@@ -201,7 +214,7 @@ struct ContentView: View {
                 Button(action: { app.select(t) }) {
                     VStack(spacing: 3) {
                         Image(systemName: t.icon).font(.subheadline)
-                        Text(t.title).font(.caption2.weight(.semibold))
+                        Text(t.title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 7)
@@ -219,6 +232,7 @@ struct ContentView: View {
         case .timer: TimerPanel(model: app.timer)
         case .task: TaskPanel(model: app.task)
         case .algs: AlgsPanel(model: app.algs)
+        case .scan: ScanPanel(model: app.scan)
         }
     }
 }
@@ -477,9 +491,13 @@ struct PanelView: View {
     private var scrambleCard: some View {
         Card {
             Text("POMIESZANIE").font(.caption.weight(.semibold)).foregroundColor(Theme.muted)
-            Text(model.scramble.joined(separator: " "))
-                .font(.system(.subheadline, design: .monospaced))
-                .textSelection(.enabled)
+            if model.scanned {
+                Text("📷 Zeskanowana kostka – stan odczytany aparatem.").font(.subheadline)
+            } else {
+                Text(model.scramble.joined(separator: " "))
+                    .font(.system(.subheadline, design: .monospaced))
+                    .textSelection(.enabled)
+            }
             HStack {
                 Button(action: { model.newScramble() }) {
                     Label("Nowe pomieszanie", systemImage: "dice.fill")

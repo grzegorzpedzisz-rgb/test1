@@ -71,6 +71,12 @@ struct TaskMoveResult: Decodable {
     let move: String?
 }
 
+struct ScanResult: Decodable {
+    let ok: Bool
+    let err: String?
+    let scramble: String?
+}
+
 // MARK: - Silnik (solvery i zadania w JavaScriptCore)
 
 /// Logika układania (LBL, Fridrich, redukcja 4×4/5×5, zadania) działa w osadzonym skrypcie engine.js.
@@ -135,4 +141,6 @@ final class Engine {
     func taskMove(_ m: String) -> TaskMoveResult? { decode(TaskMoveResult.self, callSync("taskMove", [m])) }
     func taskUndo() -> TaskMoveResult? { decode(TaskMoveResult.self, callSync("taskUndo", [])) }
     func taskHint() -> String { callSync("taskHint", []) }
+    func scanSolve(_ facelets: String) -> ScanResult? { decode(ScanResult.self, callSync("scanSolve", [facelets])) }
+    func scanFromScramble(_ scr: [String]) -> String { callSync("scanFromScramble", [scr.joined(separator: " ")]) }
 }
