@@ -27,7 +27,7 @@ struct CubeSceneView: UIViewRepresentable {
         v.scene = renderer.scene
         v.pointOfView = renderer.cameraNode
         v.backgroundColor = CubeRenderer.background
-        v.antialiasingMode = UserDefaults.standard.bool(forKey: "dbgNoAA") ? .none : .multisampling4X
+        v.antialiasingMode = .none
         v.allowsCameraControl = false
         v.preferredFramesPerSecond = 60
         v.rendersContinuously = true
@@ -129,7 +129,6 @@ final class AppState: ObservableObject {
 struct ContentView: View {
     @StateObject private var app = AppState()
     @AppStorage("mini") private var mini = false
-    @AppStorage("dbgFrac") private var dbgFrac = 0.0
 
     var body: some View {
         GeometryReader { geo in
@@ -148,7 +147,7 @@ struct ContentView: View {
                 } else {
                     VStack(spacing: 0) {
                         stage
-                            .frame(height: geo.size.height * (dbgFrac > 0 ? dbgFrac : (mini ? 0.24 : (app.tab == .timer ? 0.34 : 0.50))))
+                            .frame(height: geo.size.height * (mini ? 0.24 : (app.tab == .timer ? 0.34 : 0.50)))
                         tabBar
                         panel
                     }
@@ -304,7 +303,7 @@ struct BigMoveView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(move)
-                .font(.system(size: mini ? 24 : 38, weight: .heavy, design: .rounded))
+                .font(.system(size: mini ? 22 : 32, weight: .heavy, design: .rounded))
                 .foregroundColor(active ? Theme.accent : .white)
                 .monospacedDigit()
             if !mini && !desc.isEmpty {
@@ -316,10 +315,10 @@ struct BigMoveView: View {
             }
         }
         .opacity(move.isEmpty ? 0 : 1)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
-        .background(Color.black.opacity(0.35))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color.black.opacity(0.28))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
         .animation(.easeOut(duration: 0.15), value: move)
     }
 }
