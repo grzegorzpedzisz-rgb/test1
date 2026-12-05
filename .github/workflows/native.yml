@@ -27,13 +27,13 @@ jobs:
           xcrun simctl install "$DEV" "$APP"
           BID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist")
           mkdir -p /tmp/shots
-          shot() { name=$1; shift; xcrun simctl terminate "$DEV" "$BID" 2>/dev/null || true; xcrun simctl launch "$DEV" "$BID" "$@"; sleep 9; xcrun simctl io "$DEV" screenshot "/tmp/shots/$name.png"; }
-          shot a_learn34 -size 3 -method lbl -dbgFrac 0.34
-          shot b_learn24 -size 3 -method lbl -dbgFrac 0.24
-          shot c_timer50 -startTab timer -dbgFrac 0.5
+          shot() { name=$1; shift; xcrun simctl terminate "$DEV" "$BID" 2>/dev/null || true; sleep 2; xcrun simctl launch "$DEV" "$BID" "$@"; sleep 9; xcrun simctl io "$DEV" screenshot "/tmp/shots/$name.png"; sleep 12; xcrun simctl io "$DEV" screenshot "/tmp/shots/${name}_late.png"; }
+          shot a_mini3 -size 3 -method lbl -mini YES
+          shot b_task34 -startTab task -dbgFrac 0.34
+          shot c_learn3 -size 3 -method lbl
           shot d_mini3 -size 3 -method lbl -mini YES
-          shot e_task34 -startTab task -dbgFrac 0.34
-          shot f_learn40 -size 3 -method lbl -dbgFrac 0.40
+          shot e_timer -startTab timer
+          shot f_learn24 -size 3 -method lbl -dbgFrac 0.24
       - name: Publish screenshots
         run: |
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
