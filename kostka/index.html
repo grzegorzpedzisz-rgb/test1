@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 
 <title>Kostka Rubika – nauka, timer i zadania</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="vendor/three.min.js"></script>
 <style>
 :root{--bg:#0f1115;--panel:#171a21;--card:#1e222b;--line:#2b303b;--txt:#e9ecf1;--mut:#9aa3b2;--acc:#ffd23f;--acc2:#4cc38a;--bad:#ff6b6b;--warn:#ffa94d;--blue:#7fb6ff}
 *{box-sizing:border-box}
@@ -1375,7 +1375,11 @@ const Viewer = (() => {
     drag = { x: e.clientX, y: e.clientY }; });
   view.addEventListener('pointerup', () => drag = null); view.addEventListener('pointercancel', () => drag = null);
   function resize() { const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h;
-    camera.fov = w < h ? 40 : 34; dist = w < h ? 8.8 : (h < 300 ? 7.4 : (w < 600 ? 9.8 : 11.5)); camera.updateProjectionMatrix(); }
+    camera.fov = w < h ? 40 : 34;
+    // odległość kamery tak, by kostka (z marginesem) zawsze mieściła się w kadrze – w pionie i w poziomie
+    const vf = camera.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * w / h);
+    dist = Math.max(w < h ? 8.8 : 0, 2.6 / Math.sin(Math.min(vf, hf) / 2)); if (w >= h && w >= 600) dist = Math.max(dist, 11.5);
+    camera.updateProjectionMatrix(); }
   addEventListener('resize', resize); new ResizeObserver(resize).observe(view);
   function tick(now) {
     requestAnimationFrame(tick);

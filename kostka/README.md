@@ -1,8 +1,17 @@
 # Kostka Rubika – nauka, timer i zadania
 
-Jednoplikowa aplikacja webowa (`index.html`, HTML + CSS + JS, widok 3D w three.js r128 z CDN) do nauki układania kostki Rubika. Przeniesiona 1:1 z artefaktu Claude „Kostka Rubika – nauka, timer i zadania” (wersja `1796425826-121c`, sha256 `14d737a2…f47a7`), żeby dalsze prace szły w tym repozytorium.
+Jednoplikowa aplikacja webowa (`index.html`, HTML + CSS + JS, widok 3D w three.js r128 dołączonym lokalnie w `vendor/three.min.js`) do nauki układania kostki Rubika. Przeniesiona 1:1 z artefaktu Claude „Kostka Rubika – nauka, timer i zadania” (wersja `1796425826-121c`, sha256 `14d737a2…f47a7`), żeby dalsze prace szły w tym repozytorium.
 
-Uruchomienie: otwórz `index.html` w przeglądarce (potrzebny internet do pobrania three.js). Interfejs jest po polsku i przystosowany do telefonu (tryb „dodaj do ekranu głównego” na iOS).
+Uruchomienie: otwórz `index.html` w przeglądarce (działa bez internetu). Interfejs jest po polsku i przystosowany do telefonu (tryb „dodaj do ekranu głównego” na iOS).
+
+## Aplikacja iOS i App Store
+
+- `ios/` – projekt Xcode z aplikacją na iPhone'a (instrukcja w `ios/README.md`).
+- `appstore/` – teksty do App Store Connect, polityka prywatności i zrzuty ekranu iPhone 6,9".
+
+## Układ ekranu
+
+Na górze menu zakładek, pod nim wybór rozmiaru kostki (2×2–5×5; w Zadaniach i Algorytmach zawsze 3×3), niżej podgląd 3D z przyciskami odtwarzania, a pod spodem wybór metody i samouczek.
 
 ## Ikona
 
@@ -39,7 +48,7 @@ Działająca, kompletna wersja z poprzedniego czatu. Nie ma testów ani podział
 ## Oczywiste następne kroki
 
 1. Rozbić `index.html` na moduły (model, solvery, widok, UI) i dodać testy solverów (np. Node + losowe pomieszania, sprawdzenie `solved()`).
-2. Dołączyć three.js lokalnie, żeby aplikacja działała offline (i jako PWA z manifestem i service workerem).
+2. Dodać service worker, żeby wersja webowa działała offline także jako PWA.
 3. Wprowadzanie stanu prawdziwej kostki (kolorowanie ścian lub skan kamerą) zamiast tylko pomieszania w notacji.
 4. Pomieszania WCA z losowego stanu (random-state) zamiast losowych ruchów.
 5. Eksport/import sesji timera i więcej statystyk (ao50/ao100, wykres).
