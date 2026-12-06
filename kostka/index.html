@@ -30,7 +30,12 @@ button,.chip,.mv,.sg,summary,.seg button{touch-action:manipulation}
 #bigMove .m{font:800 52px/1 ui-monospace,Menlo,monospace;color:var(--acc);text-shadow:0 2px 12px #000}
 #bigMove .d{font-size:13px;color:var(--mut);max-width:240px;margin-top:4px}
 #hint{position:absolute;bottom:6px;right:10px;font-size:11px;color:#5d6575;pointer-events:none}
-#tabs{display:flex;background:var(--panel);border-top:1px solid var(--line)}
+#tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--line)}
+#sizeBar{background:var(--panel);padding:6px 8px;border-bottom:1px solid var(--line)}
+#sizeBar .seg{margin:0}
+#sizeBar .seg{display:none}
+body.tab-learn #lSize,body.tab-timer #tSize,body.tab-task #fixedSize,body.tab-algs #fixedSize{display:flex}
+#fixedSize button:disabled{opacity:.3}
 #tabs button{flex:1;border:none;border-radius:0;background:transparent;color:var(--mut);padding:11px 4px;font-size:14px;font-weight:600;border-bottom:3px solid transparent}
 #tabs button.on{color:var(--acc);border-bottom-color:var(--acc)}
 .bar{display:flex;gap:6px;align-items:center;padding:8px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap;justify-content:center}
@@ -123,14 +128,14 @@ body.mini #stageWrap{flex:0 0 300px}
 .dlg .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:320px;margin:20px}
 @media (max-width:820px){
   #app{flex-direction:column;height:auto}
-  #stageWrap{flex:none;height:calc(60vh + env(safe-area-inset-top));min-height:380px;position:sticky;top:0;z-index:2;background:var(--bg);padding-left:0}
+  #stageWrap{flex:none;height:calc(66vh + env(safe-area-inset-top));min-height:460px;position:sticky;top:0;z-index:2;background:var(--bg);padding-left:0}
   #panel{width:100%;border-left:none;border-top:1px solid var(--line);padding-top:12px;padding-right:12px;padding-left:12px}
   #hint{display:none}
-  body.tab-timer #stageWrap{height:calc(34vh + env(safe-area-inset-top));min-height:240px}
-  body.tab-task #stageWrap{height:calc(50vh + env(safe-area-inset-top));min-height:340px}
+  body.tab-timer #stageWrap{height:calc(40vh + env(safe-area-inset-top));min-height:320px}
+  body.tab-task #stageWrap{height:calc(56vh + env(safe-area-inset-top));min-height:420px}
   #bigMove .m{font-size:36px}
   #tabs button{font-size:12.5px;padding:11px 2px}
-  body.mini #stageWrap{flex:none;height:calc(25vh + env(safe-area-inset-top)) !important;min-height:205px !important}
+  body.mini #stageWrap{flex:none;height:calc(25vh + 92px + env(safe-area-inset-top)) !important;min-height:300px !important}
   body.mini #bigMove .m{font-size:26px}
   body.mini #bigMove .d{display:none}
   #bigMove .d{font-size:12px;max-width:170px}
@@ -141,6 +146,17 @@ body.mini #stageWrap{flex:0 0 300px}
 <body>
 <div id="app">
   <div id="stageWrap">
+    <div id="tabs">
+      <button data-tab="learn" class="on">🎓 Nauka</button>
+      <button data-tab="timer">⏱ Timer</button>
+      <button data-tab="task">🧩 Zadania</button>
+      <button data-tab="algs">📚 Algorytmy</button>
+    </div>
+    <div id="sizeBar">
+      <div class="seg" id="lSize"></div>
+      <div class="seg" id="tSize"></div>
+      <div class="seg" id="fixedSize" title="Zadania i algorytmy są na kostce 3×3"><button disabled>2×2</button><button class="on">3×3</button><button disabled>4×4</button><button disabled>5×5</button></div>
+    </div>
     <div id="view">
       <div id="bigMove"><div class="m" id="bmM"></div><div class="d" id="bmD"></div></div>
       <div id="hint">przeciągnij, aby obracać kostkę dookoła · 2× stuknij = widok automatyczny</div>
@@ -167,19 +183,11 @@ body.mini #stageWrap{flex:0 0 300px}
       <button id="aStep">▶|</button>
       <button id="aNext">⏭</button>
     </div>
-    <div id="tabs">
-      <button data-tab="learn" class="on">🎓 Nauka</button>
-      <button data-tab="timer">⏱ Timer</button>
-      <button data-tab="task">🧩 Zadania</button>
-      <button data-tab="algs">📚 Algorytmy</button>
-    </div>
   </div>
 
   <div id="panel">
     <!-- ===== NAUKA ===== -->
     <div class="mode on" id="m-learn">
-      <div class="lblrow">Kostka</div>
-      <div class="seg" id="lSize"></div>
       <div class="lblrow">Metoda</div>
       <div class="seg" id="lMethod">
         <button data-m="lbl" class="on">LBL (warstwami)</button>
@@ -237,8 +245,6 @@ body.mini #stageWrap{flex:0 0 300px}
 
     <!-- ===== TIMER ===== -->
     <div class="mode" id="m-timer">
-      <div class="lblrow">Kostka</div>
-      <div class="seg" id="tSize"></div>
       <div class="card">
         <div class="lbl">Pomieszanie (trzymaj: żółty u góry, zielony z przodu)</div>
         <div class="scr" id="tScr"></div>
