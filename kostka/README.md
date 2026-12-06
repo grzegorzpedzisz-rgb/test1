@@ -4,6 +4,10 @@ Jednoplikowa aplikacja webowa (`index.html`, HTML + CSS + JS, widok 3D w three.j
 
 Uruchomienie: otwórz `index.html` w przeglądarce (potrzebny internet do pobrania three.js). Interfejs jest po polsku i przystosowany do telefonu (tryb „dodaj do ekranu głównego” na iOS).
 
+## Ikona
+
+`icons/icon.svg` (źródło) oraz PNG: `favicon-32.png`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`. Podpięte w `index.html` i w `manifest.webmanifest`, więc kostka pokazuje się jako ikona na ekranie głównym telefonu.
+
 ## Co potrafi
 
 Cztery zakładki:
