@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kostka LBL">
+<meta name="theme-color" content="#0f1115">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+
+<title>Kostka Rubika – nauka, timer i zadania</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--card:#1e222b;--line:#2b303b;--txt:#e9ecf1;--mut:#9aa3b2;--acc:#ffd23f;--acc2:#4cc38a;--bad:#ff6b6b;--warn:#ffa94d;--blue:#7fb6ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+button,.chip,.mv,.sg,summary,.seg button{touch-action:manipulation}
+#app{display:flex;height:100%}
+#stageWrap{flex:1;display:flex;flex-direction:column;min-width:0;position:relative;padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)}
+#view{flex:1;position:relative;min-height:0;touch-action:none}
+#view canvas{display:block;width:100%;height:100%}
+#bigMove{position:absolute;top:10px;left:14px;pointer-events:none;z-index:1}
+#bigMove .m{font:800 52px/1 ui-monospace,Menlo,monospace;color:var(--acc);text-shadow:0 2px 12px #000}
+#bigMove .d{font-size:13px;color:var(--mut);max-width:240px;margin-top:4px}
+#hint{position:absolute;bottom:6px;right:10px;font-size:11px;color:#5d6575;pointer-events:none}
+#tabs{display:flex;background:var(--panel);border-top:1px solid var(--line)}
+#tabs button{flex:1;border:none;border-radius:0;background:transparent;color:var(--mut);padding:11px 4px;font-size:14px;font-weight:600;border-bottom:3px solid transparent}
+#tabs button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.bar{display:flex;gap:6px;align-items:center;padding:8px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap;justify-content:center}
+button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:15px;cursor:pointer;font-family:inherit}
+button:active{transform:scale(.96)}
+button.pri{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700;min-width:56px}
+button:disabled{opacity:.4}
+.bar#barTask{flex-wrap:nowrap}.bar#barTask button{padding:8px 9px;font-size:14px;white-space:nowrap}
+.speed{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+#panel{width:420px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:14px;padding-top:calc(14px + env(safe-area-inset-top));padding-right:calc(14px + env(safe-area-inset-right));padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.mode{display:none}.mode.on{display:block}
+.seg{display:flex;background:#11141a;border-radius:10px;padding:3px;gap:3px;margin-bottom:10px}
+.seg button{flex:1;border:none;background:transparent;color:var(--mut);padding:8px 4px;font-size:14px;font-weight:600;border-radius:8px}
+.seg button.on{background:var(--card);color:var(--txt);box-shadow:0 1px 3px #0006}
+.seg button:disabled{opacity:.35}
+.lblrow{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:4px 0 6px}
+.chips{display:flex;gap:5px;margin-bottom:12px}
+.chip{flex:1;text-align:center;padding:7px 0;border-radius:8px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px;cursor:pointer;color:var(--mut)}
+.chip.done{background:#1f3a2d;color:var(--acc2);border-color:#2d5a44}
+.chip.cur{background:var(--acc);color:#111;border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 6px}
+.card p{margin:6px 0;font-size:14px;line-height:1.45;color:#cfd5df}
+.alg{font:700 16px ui-monospace,Menlo,monospace;background:#11141a;border-radius:8px;padding:8px 10px;color:var(--acc);margin:6px 0;letter-spacing:.3px;word-break:break-word;-webkit-user-select:text;user-select:text}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:6px}
+#segLabel{font-size:15px;font-weight:600;margin-bottom:8px;line-height:1.35}
+.moves{display:flex;flex-wrap:wrap;gap:5px}
+.mv{font:700 16px ui-monospace,Menlo,monospace;padding:6px 8px;border-radius:7px;background:#11141a;border:1px solid var(--line);min-width:38px;text-align:center}
+.mv.done{color:#5d6575}
+.mv.now{background:var(--acc);color:#111;border-color:var(--acc)}
+.mv.y{color:var(--blue)}.mv.now.y{color:#111}
+.mv.ok{background:#1f3a2d;color:var(--acc2);border-color:#2d5a44}
+.mv.off{background:#3a2a14;color:var(--warn);border-color:#5a4220}
+.mv.rot{color:var(--blue)}
+.mv.shown{color:var(--blue);border-color:#2a4a6a}
+details summary{cursor:pointer;font-weight:600;font-size:14px}
+.sol .st{margin-top:10px;font-weight:700;font-size:13px;color:var(--acc2)}
+.sol .sg{font-size:13px;padding:5px 7px;border-radius:6px;cursor:pointer;color:#cfd5df}
+.sol .sg.cur{background:#3a3412}
+.sol .sg code{color:var(--acc);font-size:12.5px}
+table.leg{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+table.leg td{padding:5px 4px;border-top:1px solid var(--line);vertical-align:top}
+table.leg td:first-child{font:700 15px ui-monospace,monospace;color:var(--acc);width:64px}
+input[type=text]{width:100%;background:#11141a;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px;font:15px ui-monospace,monospace}
+select{width:100%;background:#11141a;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:10px;font-size:15px}
+.row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.row>button{flex:1}
+.opt{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px;color:#cfd5df}
+.scr{font:15px/1.5 ui-monospace,monospace;color:#dfe4ec;word-break:break-word;-webkit-user-select:text;user-select:text}
+.msg{font-size:13px;margin-top:6px}
+.msg.bad{color:var(--bad)}.msg.good{color:var(--acc2)}.msg.warn{color:var(--warn)}
+.prog{height:5px;background:#11141a;border-radius:3px;overflow:hidden;margin-top:8px}
+.prog>div{height:100%;background:var(--acc2);width:0}
+.note{font-size:13px;color:var(--mut);line-height:1.45}
+/* klawiatura ruchów */
+.pad{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:8px}
+.pad button{padding:9px 0;font:700 16px ui-monospace,Menlo,monospace}
+.pad button.r{color:var(--blue)}
+/* timer */
+#tZone{background:#11141a;border:1px solid var(--line);border-radius:14px;padding:22px 10px;text-align:center;touch-action:none;cursor:pointer}
+#tTime{font:800 64px/1 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+#tZone .h{font-size:13px;color:var(--mut);margin-top:10px}
+.tred #tTime,.tred .ovT{color:var(--bad)}
+.tgreen #tTime,.tgreen .ovT{color:var(--acc2)}
+#tOverlay{position:fixed;inset:0;background:#0b0d10;z-index:50;display:none;align-items:center;justify-content:center;flex-direction:column;touch-action:none}
+#tOverlay.on{display:flex}
+.ovT{font:800 min(22vw,140px)/1 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+#tOverlay .h{color:var(--mut);margin-top:16px;font-size:15px;text-align:center;padding:0 20px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.stats div{background:#11141a;border-radius:8px;padding:8px 2px}
+.stats b{display:block;font:700 16px ui-monospace,monospace}
+.stats span{font-size:11px;color:var(--mut)}
+.tl{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.tr{display:flex;align-items:center;gap:6px;background:#11141a;border-radius:8px;padding:6px 8px;font-size:14px}
+.tr .n{color:var(--mut);width:26px;font-size:12px}
+.tr .v{font:700 16px ui-monospace,monospace;flex:1}
+.tr button{padding:4px 7px;font-size:12px;border-radius:6px}
+.tr button.on{background:var(--warn);color:#111;border-color:var(--warn)}
+.score{display:flex;gap:10px;font-size:13px;color:var(--mut)}
+.score b{color:var(--txt)}
+.ag{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:6px;cursor:pointer}
+.ag.on{border-color:var(--acc);background:#2a2714}
+.ag svg{flex:none}.ag b{font-size:14px}
+.ag code{display:block;font:600 13px ui-monospace,Menlo,monospace;color:var(--acc);margin-top:3px;word-break:break-word}
+#bMini{position:absolute;top:8px;right:8px;z-index:2;padding:5px 9px;font-size:17px;background:#1e222bcc}
+body.mini #stageWrap{flex:0 0 300px}
+#tabs button{white-space:nowrap}
+.dlg{position:fixed;inset:0;background:#000a;z-index:60;display:none;align-items:center;justify-content:center}
+.dlg.on{display:flex}
+.dlg .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:320px;margin:20px}
+@media (max-width:820px){
+  #app{flex-direction:column;height:auto}
+  #stageWrap{flex:none;height:calc(60vh + env(safe-area-inset-top));min-height:380px;position:sticky;top:0;z-index:2;background:var(--bg);padding-left:0}
+  #panel{width:100%;border-left:none;border-top:1px solid var(--line);padding-top:12px;padding-right:12px;padding-left:12px}
+  #hint{display:none}
+  body.tab-timer #stageWrap{height:calc(34vh + env(safe-area-inset-top));min-height:240px}
+  body.tab-task #stageWrap{height:calc(50vh + env(safe-area-inset-top));min-height:340px}
+  #bigMove .m{font-size:36px}
+  #tabs button{font-size:12.5px;padding:11px 2px}
+  body.mini #stageWrap{flex:none;height:calc(25vh + env(safe-area-inset-top)) !important;min-height:205px !important}
+  body.mini #bigMove .m{font-size:26px}
+  body.mini #bigMove .d{display:none}
+  #bigMove .d{font-size:12px;max-width:170px}
+  button{padding:8px 10px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stageWrap">
+    <div id="view">
+      <div id="bigMove"><div class="m" id="bmM"></div><div class="d" id="bmD"></div></div>
+      <div id="hint">przeciągnij, aby obracać kostkę dookoła · 2× stuknij = widok automatyczny</div>
+      <button id="bMini" title="Zmniejsz / powiększ kostkę">⤡</button>
+    </div>
+    <div class="bar" id="barLearn">
+      <button id="bPrevSeg" title="Poprzedni krok">⏮</button>
+      <button id="bBack" title="Ruch wstecz">◀</button>
+      <button id="bPlay" class="pri">▶</button>
+      <button id="bFwd" title="Ruch dalej">▶|</button>
+      <button id="bNextSeg" title="Następny krok">⏭</button>
+      <div class="speed">🐢<input id="speed" type="range" min="0" max="100" value="45">🐇</div>
+    </div>
+    <div class="bar" id="barTask" style="display:none">
+      <button id="kUndo">↶ Cofnij</button>
+      <button id="kHint">💡 Podpowiedź</button>
+      <button id="kShow">👀 Wzorzec</button>
+      <button id="kReset">↺</button>
+    </div>
+    <div class="bar" id="barAlg" style="display:none">
+      <button id="aPrev">⏮</button>
+      <button id="aReset">↺</button>
+      <button id="aPlay" class="pri">▶</button>
+      <button id="aStep">▶|</button>
+      <button id="aNext">⏭</button>
+    </div>
+    <div id="tabs">
+      <button data-tab="learn" class="on">🎓 Nauka</button>
+      <button data-tab="timer">⏱ Timer</button>
+      <button data-tab="task">🧩 Zadania</button>
+      <button data-tab="algs">📚 Algorytmy</button>
+    </div>
+  </div>
+
+  <div id="panel">
+    <!-- ===== NAUKA ===== -->
+    <div class="mode on" id="m-learn">
+      <div class="lblrow">Kostka</div>
+      <div class="seg" id="lSize"></div>
+      <div class="lblrow">Metoda</div>
+      <div class="seg" id="lMethod">
+        <button data-m="lbl" class="on">LBL (warstwami)</button>
+        <button data-m="cfop">Fridrich (CFOP)</button>
+      </div>
+      <div id="learnSolve">
+        <div class="chips" id="chips"></div>
+        <div class="card" id="stageCard"></div>
+        <div class="card">
+          <div class="lbl">Teraz</div>
+          <div id="segLabel"></div>
+          <div class="moves" id="segMoves"></div>
+          <div class="prog"><div id="prog"></div></div>
+          <div style="font-size:12px;color:var(--mut);margin-top:6px" id="cnt"></div>
+        </div>
+      </div>
+      <div id="learnFree" style="display:none">
+        <div class="card">
+          <h2>Tryb swobodny</h2>
+          <p class="note">Nie udało się policzyć rozwiązania dla tego pomieszania. Możesz tu ćwiczyć ruchy – także szerokie (<b>Rw</b>) – albo wylosować nowe pomieszanie.</p>
+          <div class="pad" id="freePad"></div>
+          <div class="row"><button id="fScr">🎲 Pomieszaj</button><button id="fReset">✔ Ułożona</button><button id="fUndo">↶ Cofnij</button></div>
+          <div class="moves" id="freeMoves" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="lbl">Pomieszanie</div>
+        <div class="scr" id="lScr"></div>
+        <div class="row"><button id="bNew">🎲 Nowe pomieszanie</button><button id="bRestart">↺ Od początku</button></div>
+        <details style="margin-top:10px"><summary>Wpisz własne pomieszanie</summary>
+          <p class="note">Trzymaj kostkę: <b>żółty środek u góry, zielony z przodu</b>. Wpisz ruchy, np. <code>R U2 F' L D2 B</code>.</p>
+          <input type="text" id="custom" placeholder="R U R' F2 D L' ..." autocapitalize="off" autocorrect="off" spellcheck="false">
+          <div class="row"><button id="bCustom">Użyj</button></div>
+          <div class="msg bad" id="lMsg"></div>
+        </details>
+        <label class="opt"><input type="checkbox" id="optStop" checked> Zatrzymuj po każdym kroku</label>
+        <label class="opt"><input type="checkbox" id="optLabels" checked> Pokaż litery ścian (U, F, R…)</label>
+      </div>
+      <div class="card" id="solCard"><details><summary>📋 Całe rozwiązanie (kliknij krok, by przeskoczyć)</summary><div class="sol" id="sol"></div></details></div>
+      <div class="card"><details><summary>📖 Notacja – jak czytać ruchy</summary>
+        <p style="font-size:13px">Litera = ściana obracana <b>o 90° zgodnie z ruchem wskazówek zegara, patrząc prosto na tę ścianę</b>. Apostrof (′) = przeciwnie, „2” = o 180°.</p>
+        <table class="leg">
+          <tr><td>R / R'</td><td>prawa ściana – przód do góry / w dół</td></tr>
+          <tr><td>L</td><td>lewa ściana – przód w dół</td></tr>
+          <tr><td>U / U'</td><td>górna – przód ucieka w lewo / w prawo</td></tr>
+          <tr><td>D</td><td>dolna – przód jedzie w prawo</td></tr>
+          <tr><td>F / B</td><td>przednia / tylna zgodnie z zegarem (patrząc na nią)</td></tr>
+          <tr><td>r, Rw</td><td>dwie prawe warstwy naraz (szeroki ruch); <b>3Rw</b> – trzy warstwy</td></tr>
+          <tr><td>2R, 3R</td><td>sama druga / trzecia warstwa licząc od prawej (bez zewnętrznej)</td></tr>
+          <tr><td>M</td><td>środkowe warstwy między L i R, jak L</td></tr>
+          <tr><td>E / S</td><td>środkowa pozioma (jak D) / środkowa przednia (jak F)</td></tr>
+          <tr><td>x y z</td><td>obrót <b>całej kostki</b> jak R / U / F</td></tr>
+        </table></details></div>
+    </div>
+
+    <!-- ===== TIMER ===== -->
+    <div class="mode" id="m-timer">
+      <div class="lblrow">Kostka</div>
+      <div class="seg" id="tSize"></div>
+      <div class="card">
+        <div class="lbl">Pomieszanie (trzymaj: żółty u góry, zielony z przodu)</div>
+        <div class="scr" id="tScr"></div>
+        <div class="row"><button id="tNew">🎲 Nowe pomieszanie</button></div>
+      </div>
+      <div id="tZone"><div id="tTime">0.00</div><div class="h" id="tHint">Przytrzymaj, aż czas zrobi się <b style="color:var(--acc2)">zielony</b>, puść = START · stuknij = STOP</div></div>
+      <label class="opt"><input type="checkbox" id="tInsp" checked> Inspekcja 15 s (jak na zawodach WCA: po 15 s +2, po 17 s DNF)</label>
+      <div class="card" style="margin-top:12px">
+        <div class="stats">
+          <div><b id="sBest">–</b><span>najlepszy</span></div>
+          <div><b id="sAo5">–</b><span>ao5</span></div>
+          <div><b id="sAo12">–</b><span>ao12</span></div>
+          <div><b id="sMean">–</b><span>średnia</span></div>
+        </div>
+        <div class="tl" id="tList"></div>
+        <div class="row"><button id="tClear">🗑 Wyczyść sesję</button></div>
+      </div>
+    </div>
+
+    <!-- ===== ALGORYTMY ===== -->
+    <div class="mode" id="m-algs">
+      <div class="lblrow">Algorytmy Fridricha (CFOP)</div>
+      <div class="seg" id="aGroup"><button data-g="f2l">F2L</button><button data-g="oll">OLL</button><button data-g="pll">PLL</button></div>
+      <div class="card"><div class="lbl">Wybrany</div><h2 id="aName"></h2><div class="moves" id="aMoves"></div>
+        <p class="note" style="margin-bottom:0">Kostka pokazuje przypadek. ▶ odtwarza algorytm, ⏮ ⏭ zmieniają przypadek.</p></div>
+      <p class="note" id="aInfo"></p>
+      <div id="aList"></div>
+    </div>
+
+    <!-- ===== ZADANIA ===== -->
+    <div class="mode" id="m-task">
+      <div class="lblrow">Rodzaj zadania (kostka 3×3)</div>
+      <select id="kCat"></select>
+      <div class="card" style="margin-top:10px" id="kCard">
+        <div class="lbl" id="kKind"></div>
+        <h2 id="kTitle"></h2>
+        <p id="kGoal"></p>
+        <div class="lbl" style="margin-top:10px">Pomieszanie od ułożonej kostki (żółty u góry, zielony z przodu)</div>
+        <div class="alg" id="kSetup"></div>
+        <div class="row"><button id="kAnim">▶ Pokaż mieszanie</button><button id="kNew" class="pri">Nowe zadanie</button></div>
+      </div>
+      <div class="card">
+        <div class="lbl">Twoje ruchy</div>
+        <div class="moves" id="kMoves"><span class="note">Stuknij ruchy poniżej lub wpisz algorytm.</span></div>
+        <div class="msg" id="kMsg"></div>
+        <div class="prog"><div id="kProg"></div></div>
+        <div class="pad" id="kPad"></div>
+        <details style="margin-top:8px"><summary>Więcej ruchów (M, r, x, y…)</summary><div class="pad" id="kPad2"></div></details>
+        <div class="row"><input type="text" id="kText" placeholder="np. R U R' U'" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:3"><button id="kCheck" style="flex:1">Sprawdź</button></div>
+      </div>
+      <div class="score">Rozwiązane: <b id="kSolved">0</b> · Bez podpowiedzi: <b id="kClean">0</b> · Seria: <b id="kStreak">0</b></div>
+    </div>
+  </div>
+</div>
+<div id="tOverlay"><div class="ovT" id="ovT">0.00</div><div class="h" id="ovH"></div></div>
+<div class="dlg" id="dlg"><div class="box"><p id="dlgTxt" style="margin-top:0"></p><div class="row"><button id="dlgNo">Anuluj</button><button id="dlgYes" class="pri">Tak</button></div></div></div>
+<script>
+// ===== Model kostki NxN =====
+const FACE_COL = { U: 'Y', D: 'W', F: 'G', B: 'B', R: 'O', L: 'R' };
+const FACE_N = { U: [0,1,0], D: [0,-1,0], F: [0,0,1], B: [0,0,-1], R: [1,0,0], L: [-1,0,0] };
+// oś, strona (+1/-1), znak obrotu zgodnego z zegarem (prawoskrętnie wokół osi)
+const FACE_AX = { R: [0, 1, -1], L: [0, -1, 1], U: [1, 1, -1], D: [1, -1, 1], F: [2, 1, -1], B: [2, -1, 1] };
+
+function rot90(v, axis, s) {
+  const x = v[0], y = v[1], z = v[2];
+  if (axis === 0) return s > 0 ? [x, -z, y] : [x, z, -y];
+  if (axis === 1) return s > 0 ? [z, y, -x] : [-z, y, x];
+  return s > 0 ? [-y, x, z] : [y, -x, z];
+}
+const eq = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+const MOVE_RE = /^(\d*)([URFDLBurfdlbMESxyz])(w?)(2'|2|'|)$/;
+function moveSpec(N, tok) {
+  const m = MOVE_RE.exec(tok);
+  if (!m) return null;
+  const num = m[1], f = m[2], w = m[3], suf = m[4];
+  const t = suf === "'" ? -1 : (suf === '' ? 1 : 2);
+  const h = (N - 1) / 2;
+  if ('xyz'.includes(f)) { if (num || w) return null; return { axis: 'xyz'.indexOf(f), layers: null, s: -1, t }; }
+  if ('MES'.includes(f)) {
+    if (num || w || N < 3) return null;
+    const d = { M: [0, 1], E: [1, 1], S: [2, -1] }[f];
+    const inner = []; for (let v = -h + 1; v <= h - 1; v++) inner.push(v);
+    return { axis: d[0], layers: inner, s: d[1], t };
+  }
+  const lower = f !== f.toUpperCase();
+  const F = f.toUpperCase();
+  const [axis, side, s] = FACE_AX[F];
+  const layers = [];
+  if (w || lower) {
+    const k = num ? +num : 2;
+    if (k < 1 || k > N) return null;
+    for (let j = 0; j < k; j++) layers.push(side * (h - j));
+  } else if (num) {
+    const k = +num; if (k < 1 || k > N) return null;
+    layers.push(side * (h - (k - 1)));
+  } else layers.push(side * h);
+  return { axis, layers, s, t };
+}
+function parseSeq(s) { return (Array.isArray(s) ? s : String(s).trim().split(/\s+/)).filter(Boolean); }
+function baseOf(m) { return m.replace(/(2'|2|')$/, ''); }
+function invMove(m) {
+  if (m.endsWith("2'")) return m.slice(0, -1);
+  if (m.endsWith('2')) return m;
+  if (m.endsWith("'")) return m.slice(0, -1);
+  return m + "'";
+}
+function invSeq(seq) { return parseSeq(seq).slice().reverse().map(invMove); }
+function turnsOf(m) { if (m.endsWith('2') || m.endsWith("2'")) return 2; return m.endsWith("'") ? 3 : 1; }
+function simplify(moves) {
+  const out = [];
+  for (const m of parseSeq(moves)) {
+    if (out.length && baseOf(out[out.length - 1]) === baseOf(m)) {
+      const prev = out.pop();
+      const sum = (turnsOf(prev) + turnsOf(m)) % 4;
+      if (sum) out.push(baseOf(m) + ['', '', '2', "'"][sum]);
+      continue;
+    }
+    out.push(m);
+  }
+  return out;
+}
+
+class Cube {
+  constructor(N = 3) {
+    this.N = N; this.c = [];
+    const h = (N - 1) / 2;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let k = 0; k < N; k++) {
+      const p = [i - h, j - h, k - h];
+      if (Math.abs(p[0]) !== h && Math.abs(p[1]) !== h && Math.abs(p[2]) !== h) continue;
+      const st = [];
+      for (const f in FACE_N) if (dot(FACE_N[f], p) === h) st.push({ n: FACE_N[f].slice(), col: FACE_COL[f] });
+      this.c.push({ id: this.c.length, p, home: p.slice(), st, m: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] });
+    }
+  }
+  clone() {
+    const k = Object.create(Cube.prototype); k.N = this.N;
+    k.c = this.c.map(q => ({ id: q.id, p: q.p.slice(), home: q.home, st: q.st.map(s => ({ n: s.n.slice(), col: s.col })), m: q.m.map(v => v.slice()) }));
+    return k;
+  }
+  valid(m) { return !!moveSpec(this.N, m); }
+  move(m) {
+    const sp = moveSpec(this.N, m);
+    if (!sp) throw new Error('Zły ruch: ' + m);
+    const times = sp.t === 2 ? 2 : 1, s = sp.t === -1 ? -sp.s : sp.s;
+    for (const q of this.c) {
+      if (sp.layers && !sp.layers.includes(q.p[sp.axis])) continue;
+      for (let i = 0; i < times; i++) {
+        q.p = rot90(q.p, sp.axis, s);
+        for (const st of q.st) st.n = rot90(st.n, sp.axis, s);
+        q.m = q.m.map(v => rot90(v, sp.axis, s));
+      }
+    }
+  }
+  seq(s) { for (const m of parseSeq(s)) this.move(m); return this; }
+  at(p) { return this.c.find(q => eq(q.p, p)); }
+  colorAt(q, n) { const s = q.st.find(s => eq(s.n, n)); return s ? s.col : null; }
+  center(n) { return this.at(n).st[0].col; }           // tylko 3x3
+  centerDir(col) { for (const k in FACE_N) if (this.center(FACE_N[k]) === col) return FACE_N[k]; }
+  find(cols) { return this.c.find(q => q.st.length === cols.length && cols.every(c => q.st.some(s => s.col === c))); }
+  pieceOk(q) { return q.st.every(s => this.center(s.n) === s.col); }
+  solved() { return this.c.every(q => this.pieceOk(q)); }
+  // ułożona niezależnie od orientacji całej kostki (dowolny rozmiar)
+  solvedAnyN() {
+    const h = (this.N - 1) / 2;
+    for (const f in FACE_N) {
+      const n = FACE_N[f]; let col = null;
+      for (const q of this.c) {
+        if (dot(q.p, n) !== h) continue;
+        const c = this.colorAt(q, n);
+        if (col === null) col = c; else if (c !== col) return false;
+      }
+    }
+    return true;
+  }
+  // klucz stanu niezależny od orientacji całej kostki (3x3, względem środków)
+  key() {
+    const u = this.centerDir('Y'), f = this.centerDir('G'), r = cross3(u, f);
+    const tr = v => [dot(v, r), dot(v, u), dot(v, f)].join('');
+    return this.c.filter(q => q.st.length > 1).map(q => q.st.map(s => s.col + tr(s.n)).sort().join('')).sort().join('|');
+  }
+}
+
+const Y_NAMES = ['', 'y', 'y2', "y'"];
+const U_NAMES = ['', 'U', 'U2', "U'"];
+function rotK(v, k) { for (let i = 0; i < k; i++) v = rot90(v, 1, -1); return v; }
+
+// ===== Pomieszania (styl WCA – losowe ruchy) =====
+function randomScramble(N = 3, len) {
+  const faces = N === 2 ? ['R', 'U', 'F'] : ['U', 'D', 'F', 'B', 'R', 'L'];
+  len = len || { 2: 10, 3: 21, 4: 40, 5: 60 }[N] || 25;
+  const out = [];
+  let lastAx = -1, axFaces = new Set();
+  while (out.length < len) {
+    const f = faces[Math.floor(Math.random() * faces.length)];
+    let mv = f;
+    if (N >= 4 && Math.random() < 0.4) mv = f + 'w';
+    if (N === 4 && mv.startsWith('3')) mv = mv.slice(1);
+    const ax = FACE_AX[f][0];
+    const tag = mv;
+    if (ax === lastAx && axFaces.has(tag)) continue;
+    if (ax !== lastAx) { axFaces = new Set(); lastAx = ax; }
+    axFaces.add(tag);
+    out.push(mv + ['', "'", '2'][Math.floor(Math.random() * 3)]);
+  }
+  return out;
+}
+
+const COL_PL = { W: 'biały', Y: 'żółty', G: 'zielony', B: 'niebieski', R: 'czerwony', O: 'pomarańczowy' };
+const COL_PL2 = { W: 'biało', Y: 'żółto', G: 'zielono', B: 'niebiesko', R: 'czerwono', O: 'pomarańczowo' };
+const COL_PL_ADJ = { W: 'biała', Y: 'żółta', G: 'zielona', B: 'niebieska', R: 'czerwona', O: 'pomarańczowa' };
+const COL_INS = { W: 'białym', Y: 'żółtym', G: 'zielonym', B: 'niebieskim', R: 'czerwonym', O: 'pomarańczowym' };
+
+// ===== Solver LBL (3x3) =====
+const ALL18 = []; for (const f of 'UDFBRL') for (const t of ['', "'", '2']) ALL18.push(f + t);
+const SPEC3 = {}; for (const m of ALL18) SPEC3[m] = moveSpec(3, m);
+function applyToPiece(pc, m) {
+  const sp = SPEC3[m] || moveSpec(3, m);
+  if (sp.layers && !sp.layers.includes(pc[0][sp.axis])) return pc;
+  const times = sp.t === 2 ? 2 : 1, s = sp.t === -1 ? -sp.s : sp.s;
+  let p = pc[0], n = pc[1];
+  for (let i = 0; i < times; i++) { p = rot90(p, sp.axis, s); n = rot90(n, sp.axis, s); }
+  return [p, n];
+}
+const keyOf = pcs => pcs.map(pc => pc[0].join(',') + '|' + pc[1].join(',')).join(';');
+function bfsPieces(start, goal) {
+  const gk = keyOf(goal), sk = keyOf(start);
+  if (gk === sk) return [];
+  const prev = new Map([[sk, null]]);
+  let frontier = [start];
+  while (frontier.length) {
+    const next = [];
+    for (const st of frontier) {
+      const k0 = keyOf(st);
+      for (const m of ALL18) {
+        const ns = st.map(pc => applyToPiece(pc, m));
+        const k = keyOf(ns);
+        if (prev.has(k)) continue;
+        prev.set(k, [k0, m]);
+        if (k === gk) {
+          const path = []; let cur = k;
+          while (prev.get(cur)) { const [pk, mv] = prev.get(cur); path.push(mv); cur = pk; }
+          return path.reverse();
+        }
+        next.push(ns);
+      }
+    }
+    frontier = next;
+  }
+  return null;
+}
+
+const ALG = {
+  sexy: "R U R' U'",
+  midR: "U R U' R' U' F' U F",
+  midL: "U' L' U L U F U' F'",
+  cross: "F R U R' U' F'",
+  sune: "R U R' U R U2 R'",
+  corn: "U R U' L' U R' U' L",
+  twist: "R' D' R D"
+};
+
+function solveLBL(cube0, to) {
+  const cube = cube0.clone();
+  const segs = [];
+  function add(stage, label, moves, alg) {
+    moves = simplify(Array.isArray(moves) ? moves : parseSeq(moves));
+    if (!moves.length) return;
+    cube.seq(moves);
+    segs.push({ stage, label, moves, alg: alg || null });
+  }
+  const D = [0, -1, 0], U = [0, 1, 0];
+  const sides = () => ['F', 'R', 'B', 'L'].map(k => cube.center(FACE_N[k]));
+
+  // ===== 1. Biały krzyż =====
+  {
+    const solved = [];
+    // kolejność: najpierw te, które wymagają najmniej ruchów (proste heurystycznie: kolejno)
+    let remaining = sides();
+    while (remaining.length) {
+      let best = null;
+      for (const col of remaining) {
+        const tracked = [...solved, col];
+        const start = tracked.map(c => { const q = cube.find(['W', c]); return [q.p, q.st.find(s => s.col === 'W').n]; });
+        const goal = tracked.map(c => [vadd(D, cube.centerDir(c)), D]);
+        const path = bfsPieces(start, goal);
+        if (!best || path.length < best.path.length) best = { col, path };
+      }
+      add(1, `Krawędź ${COL_PL2[best.col]}-biała na miejsce`, best.path);
+      solved.push(best.col);
+      remaining = remaining.filter(c => c !== best.col);
+    }
+  }
+
+  // ===== 2. Białe narożniki =====
+  for (let iter = 0; iter < 4; iter++) {
+    // wybierz narożnik: preferuj te w górnej warstwie
+    const cands = [];
+    const sc = sides();
+    for (let i = 0; i < 4; i++) {
+      const a = sc[i], b = sc[(i + 1) % 4];
+      const q = cube.find(['W', a, b]);
+      if (cube.pieceOk(q)) continue;
+      cands.push({ a, b, q });
+    }
+    if (!cands.length) break;
+    cands.sort((x, y) => (y.q.p[1] - x.q.p[1]));
+    const { a, b } = cands[0];
+    const name = `narożnik biało-${COL_PL2[a]}-${COL_PL[b]}`;
+    let q = cube.find(['W', a, b]);
+    if (q.p[1] === -1) {
+      // wyjmij z dolnej warstwy
+      let k = 0; while (!eq(rotK(q.p, k), [1, -1, 1])) k++;
+      add(2, `Obróć kostkę: ${name} jest w złym miejscu na dole`, Y_NAMES[k]);
+      add(2, `Wyjmij ${name} do góry`, ALG.sexy, 'R U R\' U\'');
+    }
+    const target = add3(cube.centerDir(a), cube.centerDir(b), D);
+    let k = 0; while (!eq(rotK(target, k), [1, -1, 1])) k++;
+    add(2, `Obróć kostkę: miejsce na ${name} z przodu po prawej`, Y_NAMES[k]);
+    q = cube.find(['W', a, b]);
+    let u = 0; let p = q.p; while (!eq(p, [1, 1, 1])) { p = rot90(p, 1, -1); u++; }
+    add(2, `Ustaw ${name} nad jego miejscem (prawy-przedni róg)`, U_NAMES[u]);
+    let reps = 0; const t = cube.clone();
+    while (!t.pieceOk(t.find(['W', a, b]))) { t.seq(ALG.sexy); reps++; if (reps > 6) throw 'corner'; }
+    const mv = []; for (let i = 0; i < reps; i++) mv.push(...parseSeq(ALG.sexy));
+    segs.push({ stage: 2, label: `Wstaw ${name}: R U R' U' ×${reps}`, moves: mv, alg: "R U R' U'", reps });
+    cube.seq(mv);
+  }
+
+  // ===== 3. Druga warstwa =====
+  for (let iter = 0; iter < 12; iter++) {
+    const sc = sides();
+    const cands = [];
+    for (let i = 0; i < 4; i++) {
+      const a = sc[i], b = sc[(i + 1) % 4];
+      const q = cube.find([a, b]);
+      if (!cube.pieceOk(q)) cands.push({ a, b, q });
+    }
+    if (!cands.length) break;
+    let pick = cands.find(c => c.q.p[1] === 1);
+    if (!pick) {
+      // wszystkie w środkowej warstwie, ale źle — wyjmij jedną
+      const c = cands[0];
+      let k = 0; while (!eq(rotK(c.q.p, k), [1, 0, 1])) k++;
+      const nm = `krawędź ${COL_PL2[c.a]}-${COL_PL_ADJ[c.b]}`;
+      add(3, `Obróć kostkę: ${nm} jest źle włożona (z przodu po prawej)`, Y_NAMES[k]);
+      add(3, `Wyjmij ${nm} do góry algorytmem „w prawo”`, ALG.midR, ALG.midR);
+      continue;
+    }
+    const q = pick.q;
+    const T = cube.colorAt(q, U);
+    const S = q.st.find(s => s.col !== T).col;
+    const nm = `krawędź ${COL_PL2[S]}-${COL_PL_ADJ[T]}`;
+    let k = 0; while (!eq(rotK(cube.centerDir(S), k), [0, 0, 1])) k++;
+    add(3, `Obróć kostkę: ${COL_PL_ADJ[S]} ściana z przodu`, Y_NAMES[k]);
+    let p = cube.find([S, T]).p, u = 0;
+    while (!eq(p, [0, 1, 1])) { p = rot90(p, 1, -1); u++; }
+    add(3, `Ustaw ${nm} nad ${COL_INS[S]} środkiem (tworzy „odwrócone T”)`, U_NAMES[u]);
+    if (T === cube.center([1, 0, 0])) add(3, `Wstaw ${nm} w prawo`, ALG.midR, ALG.midR);
+    else add(3, `Wstaw ${nm} w lewo`, ALG.midL, ALG.midL);
+  }
+
+  if (to && to <= 3) return segs;
+  // ===== Ostatnia warstwa: wyszukiwanie po makrach =====
+  function search(stage, goal, macros, maxDepth, finalU, labels) {
+    for (let d = 0; d <= maxDepth; d++) {
+      const res = dfs(cube.clone(), d, []);
+      if (res) {
+        for (const step of res) add(stage, step.label, step.moves, step.alg);
+        return true;
+      }
+    }
+    throw 'search fail stage ' + stage;
+    function dfs(c, d, acc) {
+      if (d === 0) {
+        for (let u = 0; u < (finalU ? 4 : 1); u++) {
+          const t = c.clone(); if (u) t.move(U_NAMES[u]);
+          if (goal(t)) return u ? [...acc, { label: labels.final, moves: U_NAMES[u] }] : acc;
+        }
+        return null;
+      }
+      for (const mac of macros) {
+        const t = c.clone(); t.seq(mac.pre); t.seq(mac.alg);
+        const r = dfs(t, d - 1, [...acc, { label: mac.preLabel, moves: mac.pre }, { label: mac.algLabel, moves: mac.alg, alg: mac.alg }]);
+        if (r) return r;
+      }
+      return null;
+    }
+  }
+  const f2lOk = c => c.c.every(q => q.p[1] === 1 || c.pieceOk(q));
+  const uEdges = c => [[0, 1, 1], [1, 1, 0], [0, 1, -1], [-1, 1, 0]].map(p => c.at(p));
+  const uCorners = c => [[1, 1, 1], [1, 1, -1], [-1, 1, -1], [-1, 1, 1]].map(p => c.at(p));
+  const yCross = c => f2lOk(c) && uEdges(c).every(q => c.colorAt(q, U) === 'Y');
+  const yEdges = c => yCross(c) && uEdges(c).every(q => c.pieceOk(q));
+  const cornPos = c => yEdges(c) && uCorners(c).every(q => q.st.every(s => {
+    const cols = q.st.map(s => s.col).sort().join('');
+    const want = [c.center(U), c.center([q.p[0], 0, 0]), c.center([0, 0, q.p[2]])].sort().join('');
+    return cols === want;
+  }));
+
+  // 4. Żółty krzyż
+  search(4, yCross, [0, 1, 2, 3].map(u => ({ pre: U_NAMES[u], alg: ALG.cross, preLabel: 'Ustaw wzór (kreska poziomo / „L” z tyłu po lewej)', algLabel: 'Algorytm żółtego krzyża' })), 3, false, {});
+  if (to && to <= 4) return segs;
+  // 5. Krawędzie żółte
+  search(5, yEdges, [0, 1, 2, 3].map(u => ({ pre: U_NAMES[u], alg: ALG.sune, preLabel: 'Obróć górę, by dopasować krawędzie', algLabel: 'Zamiana krawędzi (Sune)' })), 3, true, { final: 'Obróć górę – krawędzie pasują do środków' });
+  // 6. Pozycja narożników
+  search(6, cornPos, [0, 1, 2, 3].map(k => ({ pre: Y_NAMES[k], alg: ALG.corn, preLabel: 'Obróć kostkę: dobrze stojący róg z przodu po prawej', algLabel: 'Cykl trzech narożników' })), 3, false, {});
+  // 7. Orientacja narożników
+  {
+    let uCount = 0;
+    for (let i = 0; i < 4; i++) {
+      // znajdź narożnik do obrócenia
+      let u = 0, found = false;
+      for (; u < 4; u++) {
+        const t = cube.clone(); if (u) t.move(U_NAMES[u]);
+        const q = t.at([1, 1, 1]);
+        if (t.colorAt(q, U) !== 'Y') { found = true; break; }
+      }
+      if (!found) break;
+      add(7, 'Obróć górę: nieobrócony narożnik do prawego-przedniego rogu', U_NAMES[u]);
+      uCount += u;
+      let reps = 0;
+      while (cube.colorAt(cube.at([1, 1, 1]), U) !== 'Y') { cube.seq(ALG.twist); reps++; }
+      // cofnij (już nałożone) i zapisz segment
+      const mv = []; for (let r = 0; r < reps; r++) mv.push(...parseSeq(ALG.twist));
+      segs.push({ stage: 7, label: `Obracaj róg: R' D' R D ×${reps} (aż żółty będzie na górze)`, moves: mv, alg: ALG.twist, reps });
+    }
+    // końcowe wyrównanie górnej warstwy
+    for (let u = 0; u < 4; u++) {
+      const t = cube.clone(); if (u) t.move(U_NAMES[u]);
+      if (t.solved()) { add(7, 'Ostatni ruch górą – kostka ułożona!', U_NAMES[u]); break; }
+    }
+  }
+  if (!cube.solved()) throw 'not solved';
+  return segs;
+}
+function add3(a, b, c) { return vadd(vadd(a, b), c); }
+
+// ===== Algorytmy OLL (57) i PLL (21) =====
+const OLL_ALGS = {
+  1: "R U2 R2 F R F' U2 R' F R F'",
+  2: "F R U R' U' F' f R U R' U' f'",
+  3: "f R U R' U' f' U' F R U R' U' F'",
+  4: "f R U R' U' f' U F R U R' U' F'",
+  5: "r' U2 R U R' U r",
+  6: "r U2 R' U' R U' r'",
+  7: "r U R' U R U2 r'",
+  8: "l' U' L U' L' U2 l",
+  9: "R U R' U' R' F R2 U R' U' F'",
+  10: "R U R' U R' F R F' R U2 R'",
+  11: "r U R' U R' F R F' R U2 r'",
+  12: "M' R' U' R U' R' U2 R U' R r'",
+  13: "F U R U' R2 F' R U R U' R'",
+  14: "R' F R U R' F' R F U' F'",
+  15: "r' U' r R' U' R U r' U r",
+  16: "r U r' R U R' U' r U' r'",
+  17: "F R' F' R2 r' U R U' R' U' M'",
+  18: "r U R' U R U2 r2 U' R U' R' U2 r",
+  19: "r' R U R U R' U' M' R' F R F'",
+  20: "r U R' U' M2 U R U' R' U' M'",
+  21: "R U2 R' U' R U R' U' R U' R'",
+  22: "R U2 R2 U' R2 U' R2 U2 R",
+  23: "R2 D' R U2 R' D R U2 R",
+  24: "r U R' U' r' F R F'",
+  25: "F' r U R' U' r' F R",
+  26: "R U2 R' U' R U' R'",
+  27: "R U R' U R U2 R'",
+  28: "r U R' U' r' R U R U' R'",
+  29: "R U R' U' R U' R' F' U' F R U R'",
+  30: "F R' F R2 U' R' U' R U R' F2",
+  31: "R' U' F U R U' R' F' R",
+  32: "L U F' U' L' U L F L'",
+  33: "R U R' U' R' F R F'",
+  34: "R U R2 U' R' F R U R U' F'",
+  35: "R U2 R2 F R F' R U2 R'",
+  36: "L' U' L U' L' U L U L F' L' F",
+  37: "F R' F' R U R U' R'",
+  38: "R U R' U R U' R' U' R' F R F'",
+  39: "L F' L' U' L U F U' L'",
+  40: "R' F R U R' U' F' U R",
+  41: "R U R' U R U2 R' F R U R' U' F'",
+  42: "R' U' R U' R' U2 R F R U R' U' F'",
+  43: "F' U' L' U L F",
+  44: "F U R U' R' F'",
+  45: "F R U R' U' F'",
+  46: "R' U' R' F R F' U R",
+  47: "R' U' R' F R F' R' F R F' U R",
+  48: "F R U R' U' R U R' U' F'",
+  49: "r U' r2 U r2 U r2 U' r",
+  50: "r' U r2 U' r2 U' r2 U r'",
+  51: "F U R U' R' U R U' R' F'",
+  52: "R U R' U R U' B U' B' R'",
+  53: "l' U2 L U L' U' L U L' U l",
+  54: "r U2 R' U' R U R' U' R U' r'",
+  55: "R' F R U R U' R2 F' R2 U' R' U R U R'",
+  56: "r' U' r U' R' U R U' R' U R r' U r",
+  57: "R U R' U' M' U R U' r'"
+};
+const PLL_ALGS = {
+  'Ua': "R U' R U R U R U' R' U' R2",
+  'Ub': "R2 U R U R' U' R' U' R' U R'",
+  'H': "M2 U M2 U2 M2 U M2",
+  'Z': "M' U M2 U M2 U M' U2 M2",
+  'Aa': "x R' U R' D2 R U' R' D2 R2 x'",
+  'Ab': "x R2 D2 R U R' D2 R U' R x'",
+  'E': "x' R U' R' D R U R' D' R U R' D R U' R' D' x",
+  'T': "R U R' U' R' F R2 U' R' U' R U R' F'",
+  'F': "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R",
+  'Ja': "R' U L' U2 R U' R' U2 R L",
+  'Jb': "R U R' F' R U R' U' R' F R2 U' R'",
+  'Ra': "R U' R' U' R U R D R' U' R D' R' U2 R'",
+  'Rb': "R2 F R U R U' R' F' R U2 R' U2 R",
+  'V': "R' U R' U' y R' F' R2 U' R' U R' F R F",
+  'Y': "F R U' R' U' R U R' F' R U R' U' R' F R F'",
+  'Na': "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'",
+  'Nb': "R' U R U' R' F' U' F R U R' F R' F' R U' R",
+  'Ga': "R2 U R' U R' U' R U' R2 U' D R' U R D'",
+  'Gb': "R' U' R U D' R2 U R' U R U' R U' R2 D",
+  'Gc': "R2 U' R U' R U R' U R2 U D' R U' R' D",
+  'Gd': "R U R' U' D R2 U' R U' R' U R' U R2 D'"
+};
+
+// ===== Rozpoznawanie ostatniej warstwy (względem środków) =====
+function frameOf(c) { const u = c.centerDir('Y'), f = c.centerDir('G'); return { u, f, r: cross3(u, f) }; }
+function toWorld(F, v) { return [F.r[0]*v[0]+F.u[0]*v[1]+F.f[0]*v[2], F.r[1]*v[0]+F.u[1]*v[1]+F.f[1]*v[2], F.r[2]*v[0]+F.u[2]*v[1]+F.f[2]*v[2]]; }
+function toLocal(F, v) { return [dot(v, F.r), dot(v, F.u), dot(v, F.f)]; }
+const LL_E = [[0,1,1],[1,1,0],[0,1,-1],[-1,1,0]];
+const LL_C = [[1,1,1],[1,1,-1],[-1,1,-1],[-1,1,1]];
+function f2lOk(c) { const F = frameOf(c); return c.c.every(q => dot(q.p, F.u) === 1 || c.pieceOk(q)); }
+function ollPattern(c) {
+  const F = frameOf(c);
+  const e = LL_E.map(l => { const q = c.at(toWorld(F, l)); return eq(q.st.find(s => s.col === 'Y').n, F.u) ? 0 : 1; });
+  const k = LL_C.map(l => { const p = toWorld(F, l); const q = c.at(p); const n = q.st.find(s => s.col === 'Y').n;
+    if (eq(n, F.u)) return 0; return dot(cross3(n, F.u), p) > 0 ? 1 : 2; });
+  return [e, k];
+}
+function ollCanon(c) {
+  const [e, k] = ollPattern(c); let best = null;
+  for (let r = 0; r < 4; r++) { const s = e.map((_, i) => e[(i + r) % 4]).join('') + k.map((_, i) => k[(i + r) % 4]).join(''); if (best === null || s < best) best = s; }
+  return best;
+}
+function ollDone(c) { return f2lOk(c) && ollPattern(c).every(a => a.every(x => x === 0)); }
+function pllPerm(c) { // dla każdej pozycji: indeks pozycji domowej elementu
+  const F = frameOf(c);
+  const home = q => { const loc = toLocal(F, q.st.map(s => FACE_N[Object.keys(FACE_COL).find(k => FACE_COL[k] === s.col)]).reduce(vadd, [0,0,0])); return loc; };
+  const e = LL_E.map(l => { const h = home(c.at(toWorld(F, l))); return LL_E.findIndex(x => eq(x, h)); });
+  const k = LL_C.map(l => { const h = home(c.at(toWorld(F, l))); return LL_C.findIndex(x => eq(x, h)); });
+  return [e, k];
+}
+function pllCanon(c) {
+  let best = null;
+  for (let a = 0; a < 4; a++) {
+    const t = c.clone(); if (a) t.move(U_NAMES[a]);
+    const [e, k] = pllPerm(t);
+    for (let r = 0; r < 4; r++) {
+      const s = e.map((_, i) => (e[(i + r) % 4] - r + 4) % 4).join('') + k.map((_, i) => (k[(i + r) % 4] - r + 4) % 4).join('');
+      if (best === null || s < best) best = s;
+    }
+  }
+  return best;
+}
+
+const F2L_TABLE = {"1,1,1/1,0,0|0,1,1/0,1,0":"R' U2 R2 U R2 U R","1,1,1/1,0,0|0,1,1/0,0,1":"F R' F' R","1,1,1/1,0,0|1,1,0/1,0,0":"R U' R' U2 F' U' F","1,1,1/1,0,0|1,1,0/0,1,0":"U' R U' R' U R U R'","1,1,1/1,0,0|0,1,-1/0,1,0":"R U R'","1,1,1/1,0,0|0,1,-1/0,0,-1":"R2 U2 F R2 F' U2 R2","1,1,1/1,0,0|-1,1,0/-1,0,0":"R' U' R F R' F' U R","1,1,1/1,0,0|-1,1,0/0,1,0":"U' R U R' U R U R'","1,1,1/1,0,0|1,0,1/1,0,0":"U F' U' F U' R U R'","1,1,1/1,0,0|1,0,1/0,0,1":"U R U R' U2 R U R'","1,1,1/0,1,0|0,1,1/0,1,0":"U2 R2 U2 R' U' R U' R2","1,1,1/0,1,0|0,1,1/0,0,1":"F' U2 F U F' U' F","1,1,1/0,1,0|1,1,0/1,0,0":"U2 F2 U2 F U F' U F2","1,1,1/0,1,0|1,1,0/0,1,0":"R U2 R' U' R U R'","1,1,1/0,1,0|0,1,-1/0,1,0":"U R U2 R2 F R F'","1,1,1/0,1,0|0,1,-1/0,0,-1":"U2 R U R' F' U' F","1,1,1/0,1,0|-1,1,0/-1,0,0":"U' F' U2 F2 R' F' R","1,1,1/0,1,0|-1,1,0/0,1,0":"R U' R' U2 R U R'","1,1,1/0,1,0|1,0,1/1,0,0":"F' U F R U2 R'","1,1,1/0,1,0|1,0,1/0,0,1":"R2 U R2 U R2 U2 R2","1,1,1/0,0,1|0,1,1/0,1,0":"F' U F U2 R U R'","1,1,1/0,0,1|0,1,1/0,0,1":"R U R2 F R F2 U' F","1,1,1/0,0,1|1,1,0/1,0,0":"F U2 F2 U' F2 U' F'","1,1,1/0,0,1|1,1,0/0,1,0":"U R U' R'","1,1,1/0,0,1|0,1,-1/0,1,0":"U' R U R' U2 R U' R'","1,1,1/0,0,1|0,1,-1/0,0,-1":"U' R U' R' U F' U' F","1,1,1/0,0,1|-1,1,0/-1,0,0":"F' U' F","1,1,1/0,0,1|-1,1,0/0,1,0":"F2 U2 R' F2 R U2 F2","1,1,1/0,0,1|1,0,1/1,0,0":"U' R U R' U F' U' F","1,1,1/0,0,1|1,0,1/0,0,1":"U' R U' R' U2 R U' R'","1,1,-1/1,0,0|0,1,1/0,1,0":"R U2 R' U2 R U' R'","1,1,-1/1,0,0|0,1,1/0,0,1":"U F' U' F","1,1,-1/1,0,0|1,1,0/1,0,0":"U' F2 U' F U' F' U2 F2","1,1,-1/1,0,0|1,1,0/0,1,0":"U F' U F U2 R U R'","1,1,-1/1,0,0|0,1,-1/0,1,0":"U2 R U' R'","1,1,-1/1,0,0|0,1,-1/0,0,-1":"R U2 R' U F' U' F","1,1,-1/1,0,0|-1,1,0/-1,0,0":"R U' R' U F' U' F","1,1,-1/1,0,0|-1,1,0/0,1,0":"R U R' U2 R U' R'","1,1,-1/1,0,0|1,0,1/1,0,0":"R U R' U F' U' F","1,1,-1/1,0,0|1,0,1/0,0,1":"R U' R' U2 R U' R'","1,1,-1/0,1,0|0,1,1/0,1,0":"U' F' U' F R U R'","1,1,-1/0,1,0|0,1,1/0,0,1":"F' U2 F2 R' F' R","1,1,-1/0,1,0|1,1,0/1,0,0":"U' F2 U2 R' F' R U2 F2","1,1,-1/0,1,0|1,1,0/0,1,0":"U' R2 U2 R' U' R U' R2","1,1,-1/0,1,0|0,1,-1/0,1,0":"U R U2 R' U' R U R'","1,1,-1/0,1,0|0,1,-1/0,0,-1":"R' F R F' U' F' U' F","1,1,-1/0,1,0|-1,1,0/-1,0,0":"U' R U R' F' U' F","1,1,-1/0,1,0|-1,1,0/0,1,0":"U2 R U2 R2 F R F'","1,1,-1/0,1,0|1,0,1/1,0,0":"F' U2 F R U R'","1,1,-1/0,1,0|1,0,1/0,0,1":"U R2 U R2 U R2 U2 R2","1,1,-1/0,0,-1|0,1,1/0,1,0":"R U R' U R U R'","1,1,-1/0,0,-1|0,1,1/0,0,1":"F2 U2 R' F R U2 F2","1,1,-1/0,0,-1|1,1,0/1,0,0":"F' U F","1,1,-1/0,0,-1|1,1,0/0,1,0":"U R' U2 R2 U R2 U R","1,1,-1/0,0,-1|0,1,-1/0,1,0":"R U' R' U R U R'","1,1,-1/0,0,-1|0,1,-1/0,0,-1":"U R U' R' U2 F' U' F","1,1,-1/0,0,-1|-1,1,0/-1,0,0":"U R2 U2 F R2 F' U2 R2","1,1,-1/0,0,-1|-1,1,0/0,1,0":"U R U R'","1,1,-1/0,0,-1|1,0,1/1,0,0":"U' F' U' F U R U' R'","1,1,-1/0,0,-1|1,0,1/0,0,1":"R U2 R' U R U R'","-1,1,-1/-1,0,0|0,1,1/0,1,0":"U2 R U R'","-1,1,-1/-1,0,0|0,1,1/0,0,1":"U2 R2 U2 F R2 F' U2 R2","-1,1,-1/-1,0,0|1,1,0/1,0,0":"R' F' U' F U R2 U' R'","-1,1,-1/-1,0,0|1,1,0/0,1,0":"R U' R' U' R U R'","-1,1,-1/-1,0,0|0,1,-1/0,1,0":"U2 R' U2 R2 U R2 U R","-1,1,-1/-1,0,0|0,1,-1/0,0,-1":"F' U2 F","-1,1,-1/-1,0,0|-1,1,0/-1,0,0":"U2 R U' R' U2 F' U' F","-1,1,-1/-1,0,0|-1,1,0/0,1,0":"R2 U R' U R U2 R2","-1,1,-1/-1,0,0|1,0,1/1,0,0":"F' U' F U R U' R'","-1,1,-1/-1,0,0|1,0,1/0,0,1":"U R U2 R' U R U R'","-1,1,-1/0,1,0|0,1,1/0,1,0":"U' R U2 R2 F R F'","-1,1,-1/0,1,0|0,1,1/0,0,1":"R U R' F' U' F","-1,1,-1/0,1,0|1,1,0/1,0,0":"U F' U2 F2 R' F' R","-1,1,-1/0,1,0|1,1,0/0,1,0":"F' U' F R U R'","-1,1,-1/0,1,0|0,1,-1/0,1,0":"R2 U2 R' U' R U' R2","-1,1,-1/0,1,0|0,1,-1/0,0,-1":"F2 U2 R' F' R U2 F2","-1,1,-1/0,1,0|-1,1,0/-1,0,0":"F2 U2 F U F' U F2","-1,1,-1/0,1,0|-1,1,0/0,1,0":"R2 U2 F R F' U2 R2","-1,1,-1/0,1,0|1,0,1/1,0,0":"U F' U2 F R U R'","-1,1,-1/0,1,0|1,0,1/0,0,1":"R2 U2 R2 U' R2 U' R2","-1,1,-1/0,0,-1|0,1,1/0,1,0":"U R U R' U2 R U' R'","-1,1,-1/0,0,-1|0,1,1/0,0,1":"F' U F U F' U' F","-1,1,-1/0,0,-1|1,1,0/1,0,0":"U2 F' U' F","-1,1,-1/0,0,-1|1,1,0/0,1,0":"U R U2 R' U2 R U' R'","-1,1,-1/0,0,-1|0,1,-1/0,1,0":"U2 F' U F U2 R U R'","-1,1,-1/0,0,-1|0,1,-1/0,0,-1":"F2 U' F U' F' U2 F2","-1,1,-1/0,0,-1|-1,1,0/-1,0,0":"U R U2 R' U F' U' F","-1,1,-1/0,0,-1|-1,1,0/0,1,0":"R U2 R'","-1,1,-1/0,0,-1|1,0,1/1,0,0":"R U R' F R' F' R","-1,1,-1/0,0,-1|1,0,1/0,0,1":"U R U' R' U2 R U' R'","-1,1,1/-1,0,0|0,1,1/0,1,0":"R U' R'","-1,1,1/-1,0,0|0,1,1/0,0,1":"U2 R U2 R' U F' U' F","-1,1,1/-1,0,0|1,1,0/1,0,0":"R U R' U2 F' U' F","-1,1,1/-1,0,0|1,1,0/0,1,0":"R2 U2 F R' F' U2 R2","-1,1,1/-1,0,0|0,1,-1/0,1,0":"U2 R U2 R' U2 R U' R'","-1,1,1/-1,0,0|0,1,-1/0,0,-1":"U' F' U' F","-1,1,1/-1,0,0|-1,1,0/-1,0,0":"F' U F U' F' U' F","-1,1,1/-1,0,0|-1,1,0/0,1,0":"R' F R F' U R U R'","-1,1,1/-1,0,0|1,0,1/1,0,0":"U R U R' F R' F' R","-1,1,1/-1,0,0|1,0,1/0,0,1":"F' U2 F U' F' U' F","-1,1,1/0,1,0|0,1,1/0,1,0":"U' R U2 R' U' R U R'","-1,1,1/0,1,0|0,1,1/0,0,1":"U F2 U2 F U F' U F2","-1,1,1/0,1,0|1,1,0/1,0,0":"U R U R' F' U' F","-1,1,1/0,1,0|1,1,0/0,1,0":"R U2 R2 F R F'","-1,1,1/0,1,0|0,1,-1/0,1,0":"U F' U' F R U R'","-1,1,1/0,1,0|0,1,-1/0,0,-1":"U2 F' U2 F2 R' F' R","-1,1,1/0,1,0|-1,1,0/-1,0,0":"U F2 U2 R' F' R U2 F2","-1,1,1/0,1,0|-1,1,0/0,1,0":"U R2 U2 R' U' R U' R2","-1,1,1/0,1,0|1,0,1/1,0,0":"R U2 R' F' U' F","-1,1,1/0,1,0|1,0,1/0,0,1":"U R2 U2 R2 U' R2 U' R2","-1,1,1/0,0,1|0,1,1/0,1,0":"U R2 U R' U R U2 R2","-1,1,1/0,0,1|0,1,1/0,0,1":"R F R U R' U' F' R'","-1,1,1/0,0,1|1,1,0/1,0,0":"F' U2 F U2 F' U F","-1,1,1/0,0,1|1,1,0/0,1,0":"U' R U R'","-1,1,1/0,0,1|0,1,-1/0,1,0":"F' U F U' R U R'","-1,1,1/0,0,1|0,1,-1/0,0,-1":"F' U' F U2 F' U F","-1,1,1/0,0,1|-1,1,0/-1,0,0":"U2 F' U F","-1,1,1/0,0,1|-1,1,0/0,1,0":"F' U2 F U' R U R'","-1,1,1/0,0,1|1,0,1/1,0,0":"F' U' F U' R U R'","-1,1,1/0,0,1|1,0,1/0,0,1":"R U R' U2 R U R'","1,-1,1/1,0,0|0,1,1/0,1,0":"U F' U F R U R'","1,-1,1/1,0,0|0,1,1/0,0,1":"R U2 R' F' U2 F","1,-1,1/1,0,0|1,1,0/1,0,0":"U R U2 R' F' U2 F","1,-1,1/1,0,0|1,1,0/0,1,0":"R U R' U' R U R'","1,-1,1/1,0,0|0,1,-1/0,1,0":"F R' F' R2 U R'","1,-1,1/1,0,0|0,1,-1/0,0,-1":"U2 R U2 R' F' U2 F","1,-1,1/1,0,0|-1,1,0/-1,0,0":"U' R U2 R' F' U2 F","1,-1,1/1,0,0|-1,1,0/0,1,0":"F' U F R U R'","1,-1,1/1,0,0|1,0,1/1,0,0":"R U F R U R' U' F' R'","1,-1,1/1,0,0|1,0,1/0,0,1":"R U2 R U R' U R U2 R2","1,-1,1/0,-1,0|0,1,1/0,1,0":"F' U2 F U2 R U R'","1,-1,1/0,-1,0|0,1,1/0,0,1":"R' U' R F' R' U R F","1,-1,1/0,-1,0|1,1,0/1,0,0":"R U2 R' U2 F' U' F","1,-1,1/0,-1,0|1,1,0/0,1,0":"R F R' U R U' F' R'","1,-1,1/0,-1,0|0,1,-1/0,1,0":"F' U F U R U' R'","1,-1,1/0,-1,0|0,1,-1/0,0,-1":"U R U2 R' U2 F' U' F","1,-1,1/0,-1,0|-1,1,0/-1,0,0":"R U' R' F R' F' R","1,-1,1/0,-1,0|-1,1,0/0,1,0":"U F' U F U R U' R'","1,-1,1/0,-1,0|1,0,1/1,0,0":"R U' R U2 F R2 F' U2 R2","1,-1,1/0,0,1|0,1,1/0,1,0":"U' F' U2 F R U2 R'","1,-1,1/0,0,1|0,1,1/0,0,1":"U2 R U' R' F' U' F","1,-1,1/0,0,1|1,1,0/1,0,0":"U' R U' R' F' U' F","1,-1,1/0,0,1|1,1,0/0,1,0":"F' U2 F R U2 R'","1,-1,1/0,0,1|0,1,-1/0,1,0":"U F' U2 F R U2 R'","1,-1,1/0,0,1|0,1,-1/0,0,-1":"R U' R' F' U' F","1,-1,1/0,0,1|-1,1,0/-1,0,0":"R' F R F2 U' F","1,-1,1/0,0,1|-1,1,0/0,1,0":"U2 F' U2 F R U2 R'","1,-1,1/0,0,1|1,0,1/1,0,0":"R F U R U' R' F' U' R'","1,-1,1/0,0,1|1,0,1/0,0,1":"R2 U2 R' U' R U' R' U2 R'"};
+
+// ===== Solver Fridrich (CFOP) =====
+const E12 = []; for (const a of [-1,1]) for (const b of [-1,1]) { E12.push([a,b,0]); E12.push([a,0,b]); E12.push([0,a,b]); }
+function edgeId(p, n) { const i = E12.findIndex(e => eq(e, p)); const first = p.findIndex(x => x !== 0); return i * 2 + (n[first] !== 0 ? 0 : 1); }
+const EDGE_STATES = []; for (const p of E12) for (let a = 0; a < 3; a++) if (p[a]) { const n = [0,0,0]; n[a] = p[a]; EDGE_STATES[edgeId(p, n)] = [p, n]; }
+const EMOVE = ALL18.map(m => EDGE_STATES.map(([p, n]) => { const r = applyToPiece([p, n], m); return edgeId(r[0], r[1]); }));
+function crossBFS(cube) {
+  const D = [0,-1,0];
+  const cols = ['F','R','B','L'].map(k => cube.center(FACE_N[k]));
+  const st = cols.map(c => { const q = cube.find(['W', c]); return edgeId(q.p, q.st.find(s => s.col === 'W').n); });
+  const gl = cols.map(c => edgeId(vadd(D, cube.centerDir(c)), D));
+  const enc = s => ((s[0] * 24 + s[1]) * 24 + s[2]) * 24 + s[3];
+  const S = enc(st), G = enc(gl);
+  if (S === G) return [];
+  const prev = new Int32Array(331776).fill(-1), pm = new Int8Array(331776);
+  prev[S] = S; let q = [S];
+  while (q.length) {
+    const nq = [];
+    for (const x of q) {
+      const s = [Math.floor(x / 13824), Math.floor(x / 576) % 24, Math.floor(x / 24) % 24, x % 24];
+      for (let m = 0; m < 18; m++) {
+        const y = enc([EMOVE[m][s[0]], EMOVE[m][s[1]], EMOVE[m][s[2]], EMOVE[m][s[3]]]);
+        if (prev[y] !== -1) continue;
+        prev[y] = x; pm[y] = m;
+        if (y === G) { const path = []; let c = y; while (c !== S) { path.push(ALL18[pm[c]]); c = prev[c]; } return path.reverse(); }
+        nq.push(y);
+      }
+    }
+    q = nq;
+  }
+  return null;
+}
+function vkey(v) { return v.join(','); }
+function solveFridrich(cube0, to) {
+  const cube = cube0.clone();
+  const segs = [];
+  function add(stage, label, moves, alg, extra) {
+    moves = simplify(moves);
+    if (!moves.length) return;
+    cube.seq(moves);
+    segs.push(Object.assign({ stage, label, moves, alg: alg || null }, extra || {}));
+  }
+  // 1. Krzyż
+  add(1, 'Cały biały krzyż naraz (optymalnie)', crossBFS(cube));
+  // 2. F2L
+  const sides = () => ['F','R','B','L'].map(k => cube.center(FACE_N[k]));
+  for (let iter = 0; iter < 16; iter++) {
+    const sc = sides(); const pairs = [];
+    for (let i = 0; i < 4; i++) {
+      const a = sc[i], b = sc[(i + 1) % 4];
+      const qc = cube.find(['W', a, b]), qe = cube.find([a, b]);
+      if (cube.pieceOk(qc) && cube.pieceOk(qe)) continue;
+      const target = vadd(vadd(cube.centerDir(a), cube.centerDir(b)), [0,-1,0]);
+      let k = 0; while (!eq(rotK(target, k), [1,-1,1])) k++;
+      const t = cube.clone(); if (k) t.move(Y_NAMES[k]);
+      const F = t.center([0,0,1]), R = t.center([1,0,0]);
+      const c2 = t.find(['W', F, R]), e2 = t.find([F, R]);
+      const key = vkey(c2.p) + '/' + vkey(c2.st.find(s => s.col === 'W').n) + '|' + vkey(e2.p) + '/' + vkey(e2.st.find(s => s.col === F).n);
+      pairs.push({ a, b, k, alg: F2L_TABLE[key], qc, qe, F, R });
+    }
+    if (!pairs.length) break;
+    const ok = pairs.filter(p => p.alg).sort((x, y) => x.alg.split(' ').length + (x.k ? 1 : 0) - y.alg.split(' ').length - (y.k ? 1 : 0));
+    if (ok.length) {
+      const p = ok[0];
+      const nm = `para ${COL_PL2[p.a]}-${COL_PL[p.b]}`;
+      add(2, `Obróć kostkę: slot na ${nm} z przodu po prawej`, Y_NAMES[p.k]);
+      add(2, `F2L – wstaw ${nm}`, p.alg, p.alg);
+    } else {
+      // element tkwi w innym slocie – wyjmij go
+      const p = pairs.find(p => (p.qc.p[1] === -1) || (p.qe.p[1] === 0));
+      const pos = p.qc.p[1] === -1 && !cube.pieceOk(p.qc) ? [p.qc.p[0], 0, p.qc.p[2]] : p.qe.p;
+      let k = 0; while (!eq(rotK(pos, k), [1, 0, 1])) k++;
+      add(2, 'Obróć kostkę: zablokowany element z przodu po prawej', Y_NAMES[k]);
+      add(2, 'Wyjmij element ze slotu do górnej warstwy', "R U R'", "R U R'");
+    }
+  }
+  if (to && to <= 2) return segs;
+  // 3. OLL
+  if (!ollDone(cube)) {
+    let best = null;
+    for (let u = 0; u < 4; u++) for (const n in OLL_ALGS) {
+      const t = cube.clone(); if (u) t.move(U_NAMES[u]); t.seq(OLL_ALGS[n]);
+      if (ollDone(t)) { const L = parseSeq(OLL_ALGS[n]).length + (u ? 1 : 0); if (!best || L < best.L) best = { u, n, L }; }
+    }
+    if (!best) throw 'OLL not found';
+    add(3, 'Ustaw górę (AUF) do przypadku OLL ' + best.n, U_NAMES[best.u]);
+    add(3, 'OLL ' + best.n + ' – cała góra żółta', OLL_ALGS[best.n], OLL_ALGS[best.n], { caseName: 'OLL ' + best.n });
+  }
+  if (to && to <= 3) return segs;
+  // 4. PLL
+  const solvedAUF = c => { for (let a = 0; a < 4; a++) { const t = c.clone(); if (a) t.move(U_NAMES[a]); if (t.solved()) return a; } return -1; };
+  if (solvedAUF(cube) === -1) {
+    let best = null;
+    for (let u = 0; u < 4; u++) for (const n in PLL_ALGS) {
+      const t = cube.clone(); if (u) t.move(U_NAMES[u]); t.seq(PLL_ALGS[n]);
+      const a = solvedAUF(t);
+      if (a >= 0) { const L = parseSeq(PLL_ALGS[n]).length + (u ? 1 : 0) + (a ? 1 : 0); if (!best || L < best.L) best = { u, n, L }; }
+    }
+    if (!best) throw 'PLL not found';
+    add(4, 'Ustaw górę (AUF) do przypadku PLL ' + best.n, U_NAMES[best.u]);
+    add(4, 'PLL ' + best.n + ' – permutacja ostatniej warstwy', PLL_ALGS[best.n], PLL_ALGS[best.n], { caseName: 'PLL ' + best.n });
+  }
+  const a = solvedAUF(cube);
+  add(4, 'Ostatni ruch górą (AUF) – kostka ułożona!', U_NAMES[a]);
+  if (!cube.solved()) throw 'fridrich not solved';
+  return segs;
+}
+
+// ===== Solver 2x2 (warstwowy) – liczony na modelu 3x3, tylko narożniki =====
+function solve2x2(scramble) {
+  const cube = new Cube(3); cube.seq(scramble);
+  const segs = [];
+  const D = [0,-1,0], U = [0,1,0];
+  function add(stage, label, moves, alg, extra) {
+    moves = simplify(moves); if (!moves.length) return;
+    cube.seq(moves); segs.push(Object.assign({ stage, label, moves, alg: alg || null }, extra || {}));
+  }
+  const corners = c => c.c.filter(q => q.st.length === 3);
+  const sides = () => ['F','R','B','L'].map(k => cube.center(FACE_N[k]));
+  // 1. pierwsza warstwa
+  for (let iter = 0; iter < 8; iter++) {
+    const sc = sides(); const cands = [];
+    for (let i = 0; i < 4; i++) { const a = sc[i], b = sc[(i + 1) % 4]; const q = cube.find(['W', a, b]); if (!cube.pieceOk(q)) cands.push({ a, b, q }); }
+    if (!cands.length) break;
+    cands.sort((x, y) => y.q.p[1] - x.q.p[1]);
+    const { a, b } = cands[0]; const name = `narożnik biało-${COL_PL2[a]}-${COL_PL[b]}`;
+    let q = cube.find(['W', a, b]);
+    if (q.p[1] === -1) {
+      let k = 0; while (!eq(rotK(q.p, k), [1,-1,1])) k++;
+      add(1, `Obróć kostkę: ${name} jest w złym miejscu na dole`, Y_NAMES[k]);
+      add(1, `Wyjmij ${name} do góry`, ALG.sexy, ALG.sexy);
+    }
+    const target = vadd(vadd(cube.centerDir(a), cube.centerDir(b)), D);
+    let k = 0; while (!eq(rotK(target, k), [1,-1,1])) k++;
+    add(1, `Obróć kostkę: miejsce na ${name} z przodu po prawej`, Y_NAMES[k]);
+    q = cube.find(['W', a, b]); let u = 0, p = q.p; while (!eq(p, [1,1,1])) { p = rot90(p, 1, -1); u++; }
+    add(1, `Ustaw ${name} nad jego miejscem`, U_NAMES[u]);
+    let reps = 0; const t = cube.clone();
+    while (!t.pieceOk(t.find(['W', a, b]))) { t.seq(ALG.sexy); reps++; }
+    const mv = []; for (let i = 0; i < reps; i++) mv.push(...parseSeq(ALG.sexy));
+    add(1, `Wstaw ${name}: R U R' U' ×${reps}`, mv, ALG.sexy, { reps });
+  }
+  // 2. pozycja narożników górnych (z dokładnością do AUF)
+  const layerOk = c => corners(c).every(q => q.p[1] === 1 || c.pieceOk(q));
+  const posOk = c => { if (!layerOk(c)) return false; for (let a = 0; a < 4; a++) { const t = c.clone(); if (a) t.move(U_NAMES[a]);
+      if (corners(t).filter(q => q.p[1] === 1).every(q => { const want = [t.center(U), t.center([q.p[0],0,0]), t.center([0,0,q.p[2]])].sort().join(''); return q.st.map(s => s.col).sort().join('') === want; })) return true; } return false; };
+  let found = null;
+  for (let d = 0; d <= 3 && !found; d++) found = dfs(cube.clone(), d, []);
+  function dfs(c, d, acc) { if (d === 0) return posOk(c) ? acc : null;
+    for (let k = 0; k < 4; k++) for (let u = 0; u < 4; u++) { const t = c.clone(); t.seq([U_NAMES[u], Y_NAMES[k]].filter(Boolean)); t.seq(ALG.corn);
+      const r = dfs(t, d - 1, [...acc, [U_NAMES[u], Y_NAMES[k]]]); if (r) return r; } return null; }
+  for (const [u, y] of found) {
+    add(2, 'Obróć górę, by jeden narożnik stał dobrze', u);
+    add(2, 'Obróć kostkę: dobrze stojący narożnik z przodu po prawej', y);
+    add(2, 'Cykl trzech narożników', ALG.corn, ALG.corn);
+  }
+  // wyrównaj górę tak, by narożniki stały na swoich miejscach
+  for (let a = 0; a < 4; a++) { const t = cube.clone(); if (a) t.move(U_NAMES[a]);
+    if (corners(t).every(q => { const want = q.p.map((x, i) => { const n = [0,0,0]; n[i] = x; return t.center(n); }).sort().join(''); return q.st.map(s => s.col).sort().join('') === want; })) { add(2, 'Obróć górę – narożniki na swoich miejscach', U_NAMES[a]); break; } }
+  // 3. obrót narożników
+  for (let i = 0; i < 4; i++) {
+    let u = 0, f = false;
+    for (; u < 4; u++) { const t = cube.clone(); if (u) t.move(U_NAMES[u]); if (t.colorAt(t.at([1,1,1]), U) !== 'Y') { f = true; break; } }
+    if (!f) break;
+    add(3, 'Obróć górę: nieobrócony narożnik do prawego-przedniego rogu', U_NAMES[u]);
+    let reps = 0; const t = cube.clone(); while (t.colorAt(t.at([1,1,1]), U) !== 'Y') { t.seq(ALG.twist); reps++; }
+    const mv = []; for (let r = 0; r < reps; r++) mv.push(...parseSeq(ALG.twist));
+    add(3, `Obracaj róg: R' D' R D ×${reps}`, mv, ALG.twist, { reps });
+  }
+  for (let a = 0; a < 4; a++) { const t = cube.clone(); if (a) t.move(U_NAMES[a]); if (corners(t).every(q => t.pieceOk(q))) { add(3, 'Ostatni ruch górą – kostka ułożona!', U_NAMES[a]); break; } }
+  if (!corners(cube).every(q => cube.pieceOk(q))) throw '2x2 not solved';
+  return segs;
+}
+
+// ===== Duże kostki (4x4, 5x5): metoda redukcji =====
+const Big = (() => {
+  const CTX = {}, SUF = ['', "'", '2'], COLS = 'WYGBRO';
+  const AX = { R: 0, L: 0, U: 1, D: 1, F: 2, B: 2 };
+  const axisOf = t => AX[t.replace(/^\d/, '')[0]];
+  const mk = f => { const o = []; for (const c of 'URFDLB') for (const s of SUF) o.push(f(c) + s); return o; };
+  const OUTER = mk(c => c), WIDE = mk(c => c + 'w'), INNER = mk(c => '2' + c);
+  const MID = []; for (const c of 'RUF') for (const s of SUF) MID.push('3' + c + s);
+  const PAR = "Rw2 B2 U2 Lw U2 Rw' U2 Rw U2 F2 Rw F2 Lw' B2 Rw2";
+  const PLLP = "2R2 U2 2R2 Uw2 2R2 Uw2";
+  let DIST = null;
+  const faceOfN = n => Object.keys(FACE_N).find(k => eq(FACE_N[k], n));
+
+  function ctx(N) {
+    if (CTX[N]) return CTX[N];
+    const h = (N - 1) / 2, fresh = new Cube(N);
+    const key = (p, n) => p.map(v => v + 0).join(',') + '|' + n.map(v => v + 0).join(',');
+    const map = new Map(), locs = [];
+    for (const q of fresh.c) for (const s of q.st) {
+      map.set(key(q.p, s.n), locs.length);
+      locs.push({ p: q.p.slice(), n: s.n.slice(), np: q.st.length, face: faceOfN(s.n), abs: q.p.map(Math.abs).sort((a, b) => a - b).join(',') });
+    }
+    const L = locs.length, loc = (p, n) => map.get(key(p, n));
+    const mate = new Int16Array(L).fill(-1);
+    for (const q of fresh.c) if (q.st.length === 2) { const a = loc(q.p, q.st[0].n), b = loc(q.p, q.st[1].n); mate[a] = b; mate[b] = a; }
+    const perms = {};
+    const perm = tok => {
+      let P = perms[tok]; if (P) return P;
+      const c = new Cube(N); c.move(tok); P = new Int16Array(L);
+      for (const q of c.c) q.st.forEach((s, i) => { P[loc(q.home, fresh.c[q.id].st[i].n)] = loc(q.p, s.n); });
+      return perms[tok] = P;
+    };
+    const apply = (K, P) => { const T = new Uint8Array(L); for (let i = 0; i < L; i++) T[P[i]] = K[i]; return T; };
+    const mul = (...ps) => { const r = new Int16Array(L); for (let i = 0; i < L; i++) { let v = i; for (const p of ps) v = p[v]; r[i] = v; } return r; };
+    const inv = P => { const r = new Int16Array(L); for (let i = 0; i < L; i++) r[P[i]] = i; return r; };
+    return CTX[N] = { N, h, fresh, locs, L, loc, mate, perm, apply, mul, inv };
+  }
+
+  // ---------- ŚRODKI ----------
+  function cenData(X) {
+    if (X.cen) return X.cen;
+    const { N, locs, L } = X; const cl = [], cidx = new Int16Array(L).fill(-1);
+    locs.forEach((l, i) => { if (l.np === 1) { cidx[i] = cl.length; cl.push(i); } });
+    const C = cl.length, cp = {};
+    const cperm = tok => cp[tok] || (cp[tok] = Uint8Array.from(cl, i => cidx[X.perm(tok)[i]]));
+    const base = [...OUTER, ...WIDE, ...(N === 5 ? MID : [])], sl = [...WIDE, ...(N === 5 ? MID : [])];
+    const mul = (...ps) => { const r = new Uint8Array(C); for (let i = 0; i < C; i++) { let v = i; for (const p of ps) v = p[v]; r[i] = v; } return r; };
+    const macros = base.map(t => ({ seq: [t], perm: cperm(t), cost: 1 }));
+    for (const a of sl) for (const b of base) if (axisOf(a) !== axisOf(b)) macros.push({ seq: [a, b, invMove(a)], perm: mul(cperm(a), cperm(b), cperm(invMove(a))), cost: 3 });
+    const orbits = {}; cl.forEach((i, ci) => (orbits[locs[i].abs] || (orbits[locs[i].abs] = [])).push(ci));
+    return X.cen = { cl, C, cperm, base, sl, mul, macros, orbits };
+  }
+  const ckey = (a, b, c) => a <= b && a <= c ? a + ',' + b + ',' + c : b <= c ? b + ',' + c + ',' + a : c + ',' + a + ',' + b;
+  function cenCycles(X) {
+    const cd = cenData(X); if (cd.cyc) return cd.cyc;
+    const { C, cperm, base, sl, mul } = cd, tab = new Map();
+    const reg = (P, seq) => {
+      let cnt = 0, a = -1; for (let i = 0; i < C; i++) if (P[i] !== i) { if (++cnt > 3) return; if (a < 0) a = i; }
+      if (cnt !== 3) return; const b = P[a], c = P[b], k = a + ',' + b + ',' + c;
+      if (!tab.has(k)) tab.set(k, { t: [a, b, c], seq: simplify(seq) });
+    };
+    const As = [];
+    for (const a of sl) for (const b of OUTER) if (axisOf(a) !== axisOf(b)) As.push([a, b, invMove(a)]);
+    for (const a of OUTER) for (const b of sl) if (axisOf(a) !== axisOf(b)) As.push([a, b, invMove(a)]);
+    for (const A of As) {
+      const Ai = invSeq(A), pA = mul(...A.map(cperm)), pAi = mul(...Ai.map(cperm));
+      for (const B of base) { const Bi = invMove(B), pB = cperm(B), pBi = cperm(Bi);
+        reg(mul(pA, pB, pAi, pBi), [...A, B, ...Ai, Bi]); reg(mul(pB, pA, pBi, pAi), [B, ...A, Bi, ...Ai]); }
+    }
+    let fr = [...tab.values()];
+    while (fr.length) { const nx = [];
+      for (const e of fr) for (const m of base) { const Q = cperm(invMove(m)); const a = Q[e.t[0]], b = Q[e.t[1]], c = Q[e.t[2]]; const k = ckey(a, b, c);
+        if (tab.has(k)) continue; const ne = { t: k.split(',').map(Number), seq: simplify([m, ...e.seq, invMove(m)]) }; tab.set(k, ne); nx.push(ne); }
+      fr = nx; }
+    return cd.cyc = tab;
+  }
+  function cenPath(X, K, orb, f, tc, prot) {
+    const cd = X.cen, C = cd.C, n = orb.length; const pos = new Int8Array(C).fill(-1); orb.forEach((ci, k) => pos[ci] = k);
+    let start = 0, goal = 0;
+    orb.forEach((ci, k) => { if (K[cd.cl[ci]] === tc) start |= 1 << k; if (X.locs[cd.cl[ci]].face === f) goal |= 1 << k; });
+    if (start === goal) return [];
+    const seen = new Set(), ms = [];
+    for (const m of cd.macros) {
+      let ok = true; for (let i = 0; i < C; i++) if (prot[i] >= 0 && prot[m.perm[i]] !== prot[i]) { ok = false; break; }
+      if (!ok) continue;
+      const om = new Uint8Array(n); let id = true; for (let k = 0; k < n; k++) { om[k] = pos[m.perm[orb[k]]]; if (om[k] !== k) id = false; }
+      if (id) continue; const key = om.join(','); if (seen.has(key)) continue; seen.add(key); ms.push({ om, cost: m.cost, seq: m.seq });
+    }
+    if (!DIST) DIST = new Uint8Array(1 << 24).fill(255);
+    const touched = [start], prev = new Map(), buckets = [[start]]; DIST[start] = 0; let found = false;
+    const pp = new Uint8Array(4);
+    for (let d = 0; d < buckets.length && d < 40 && !found; d++) { const b = buckets[d]; if (!b) continue;
+      for (let bi = 0; bi < b.length; bi++) { const m = b[bi]; if (DIST[m] !== d) continue; if (m === goal) { found = true; break; }
+        let c = 0; for (let k = 0; k < n; k++) if (m >> k & 1) pp[c++] = k;
+        for (let j = 0; j < ms.length; j++) { const om = ms[j].om; const nm = 1 << om[pp[0]] | 1 << om[pp[1]] | 1 << om[pp[2]] | 1 << om[pp[3]];
+          if (nm === m) continue; const nd = d + ms[j].cost;
+          if (nd < DIST[nm]) { if (DIST[nm] === 255) touched.push(nm); DIST[nm] = nd; prev.set(nm, [m, j]); (buckets[nd] || (buckets[nd] = [])).push(nm); } } } }
+    for (const t of touched) DIST[t] = 255;
+    if (!found) return null;
+    const path = []; let cur = goal; while (cur !== start) { const [pm, j] = prev.get(cur); path.unshift(...ms[j].seq); cur = pm; }
+    return path;
+  }
+
+  // ---------- KRAWĘDZIE ----------
+  function edgeData(X) {
+    if (X.ed) return X.ed;
+    const { N, h, loc } = X, w = N === 4 ? 0.5 : 1;
+    const slots = E12.map(P => { const a0 = P.findIndex(v => v === 0);
+      const ns = [0, 1, 2].filter(a => a !== a0).map(a => { const n = [0, 0, 0]; n[a] = P[a]; return n; });
+      const m = c => { const p = P.map(v => v * h); p[a0] = c; return [loc(p, ns[0]), loc(p, ns[1])]; };
+      return { P, a0, wings: [m(w), m(-w)], mid: N === 5 ? m(0) : null }; });
+    const wm = (K, s, i) => N === 4 ? (K[s.wings[0][0]] === K[s.wings[1][0]] && K[s.wings[0][1]] === K[s.wings[1][1]])
+      : (K[s.wings[i][0]] === K[s.mid[0]] && K[s.wings[i][1]] === K[s.mid[1]]);
+    const ms = (K, s) => N === 4 ? (wm(K, s, 0) ? 1 : 0) : (wm(K, s, 0) ? 1 : 0) + (wm(K, s, 1) ? 1 : 0);
+    const M = K => { let t = 0; for (const s of slots) t += ms(K, s); return t; };
+    const per = N === 4 ? 1 : 2;
+    const incomplete = K => slots.filter(s => ms(K, s) < per).length;
+    const tm = new Map();
+    const tmpl = T => { if (tm.has(T)) return tm.get(T); const out = [];
+      for (const f of Object.keys(FACE_N).filter(k => dot(FACE_N[k], T.P) === 1)) for (const d of ['', "'"]) { const A = f + d;
+        const y = applyToPiece([T.P, [0, 1, 0]], A)[0][1]; const Lr = y === 1 ? 'U' : y === -1 ? 'D' : null; if (!Lr) continue;
+        for (const i of ['', Lr, Lr + '2', Lr + "'"]) for (const k of SUF) out.push([i, A, Lr + k, invMove(A)].filter(Boolean)); }
+      out.sort((a, b) => a.length - b.length); tm.set(T, out); return out; };
+    return X.ed = { slots, wm, ms, M, incomplete, tmpl, full: 12 * per, per };
+  }
+  function sliceStep(X, K0) {
+    const ed = X.ed, M0 = ed.M(K0), eS = ed.slots.filter(s => s.a0 === 1);
+    let frontier = [{ K: K0, seq: [] }];
+    for (let d = 0; d <= 3; d++) {
+      for (const node of frontier) for (const S of ["Uw'", 'Uw', "Dw'", 'Dw']) {
+        const K1 = X.apply(node.K, X.perm(S)), wi = S[0] === 'U' ? 0 : 1, Si = X.perm(invMove(S)); let best = null;
+        for (const T of eS) { if (!ed.wm(K1, T, wi)) continue;
+          for (const q of ed.tmpl(T)) { let K2 = K1; for (const m of q) K2 = X.apply(K2, X.perm(m)); K2 = X.apply(K2, Si);
+            const g = ed.M(K2) - M0; if (g > 0 && (!best || g > best.g)) best = { g, q }; } }
+        if (best) return { G: node.seq, core: [S, ...best.q, invMove(S)] };
+      }
+      if (d === 3) break;
+      const next = [];
+      for (const node of frontier) for (const m of OUTER) { const l = node.seq[node.seq.length - 1]; if (l && l[0] === m[0]) continue;
+        next.push({ K: X.apply(node.K, X.perm(m)), seq: [...node.seq, m] }); }
+      frontier = next;
+    }
+    return null;
+  }
+  function wingCycles(X) {
+    if (X.wc) return X.wc;
+    const { L, locs, mate, mul, inv, perm, N } = X, midAbs = N === 5 ? '0,2,2' : 'x';
+    const isWing = i => locs[i].np === 2 && locs[i].abs !== midAbs, tab = new Map();
+    const reg = (P, seq) => {
+      let cnt = 0, a = -1; for (let i = 0; i < L; i++) if (P[i] !== i) { if (!isWing(i) || ++cnt > 6) return; if (a < 0) a = i; }
+      if (cnt !== 6) return; const b = P[a], c = P[b]; if (P[c] !== a) return; const k = a + ',' + b + ',' + c; if (tab.has(k)) return;
+      const a2 = mate[a]; tab.set(k, { f: [a, b, c, a2, P[a2], P[P[a2]]], seq: simplify(seq) });
+    };
+    const S = [...WIDE, ...INNER];
+    for (const f of OUTER) for (const g of OUTER) { if (axisOf(f) === axisOf(g)) continue;
+      const Xs = [f, g, invMove(f)], Xi = invSeq(Xs), pX = mul(...Xs.map(perm)), pXi = inv(pX);
+      for (const s of S) { const si = invMove(s), ps = perm(s), psi = perm(si);
+        reg(mul(ps, pX, psi, pXi), [s, ...Xs, si, ...Xi]); reg(mul(pX, ps, pXi, psi), [...Xs, s, ...Xi, si]); } }
+    let fr = [...tab.values()]; const conj = [...OUTER, ...WIDE];
+    while (fr.length) { const nx = [];
+      for (const e of fr) for (const m of conj) { const Q = perm(invMove(m)), g = e.f.map(i => Q[i]);
+        let mi = 0; for (let j = 1; j < 6; j++) if (g[j] < g[mi]) mi = j;
+        const b0 = mi < 3 ? 0 : 3, o = mi - b0, b1 = b0 ? 0 : 3;
+        const f = [g[b0 + o], g[b0 + (o + 1) % 3], g[b0 + (o + 2) % 3], g[b1 + o], g[b1 + (o + 1) % 3], g[b1 + (o + 2) % 3]];
+        const k = f[0] + ',' + f[1] + ',' + f[2]; if (tab.has(k)) continue;
+        const ne = { f, seq: simplify([m, ...e.seq, invMove(m)]) }; tab.set(k, ne); nx.push(ne); }
+      fr = nx; }
+    return X.wc = tab;
+  }
+  function cycleStep(X, K) {
+    const tab = wingCycles(X), ed = X.ed, M0 = ed.M(K); let best = null;
+    for (const e of tab.values()) { const f = e.f, v = [K[f[0]], K[f[1]], K[f[2]], K[f[3]], K[f[4]], K[f[5]]];
+      K[f[1]] = v[0]; K[f[2]] = v[1]; K[f[0]] = v[2]; K[f[4]] = v[3]; K[f[5]] = v[4]; K[f[3]] = v[5];
+      const g = ed.M(K) - M0; for (let j = 0; j < 6; j++) K[f[j]] = v[j];
+      if (g > 0 && (!best || g > best.g || (g === best.g && e.seq.length < best.seq.length))) best = { g, seq: e.seq }; }
+    return best && best.seq;
+  }
+  function setupTo(P, target) {
+    let fr = [{ p: P, seq: [] }]; const seen = new Set([P.join()]);
+    for (let d = 0; d < 4; d++) { const nx = [];
+      for (const nd of fr) { if (eq(nd.p, target)) return nd.seq;
+        for (const m of OUTER) { const p = applyToPiece([nd.p, [0, 1, 0]], m)[0]; if (seen.has(p.join())) continue; seen.add(p.join()); nx.push({ p, seq: [...nd.seq, m] }); } }
+      fr = nx; }
+    return [];
+  }
+
+  // ---------- 3x3 ----------
+  function c3From(X, K) {
+    const { N, h, loc } = X, c = new Cube(3), by = {};
+    for (const q of c.c) by[q.st.map(s => s.col).sort().join('')] = q;
+    for (const q0 of new Cube(3).c) { const P = q0.home, st = [];
+      for (let a = 0; a < 3; a++) if (P[a]) { const n = [0, 0, 0]; n[a] = P[a]; const p = P.map(v => v ? v * h : (N % 2 ? 0 : 0.5)); st.push({ n, col: COLS[K[loc(p, n)]] }); }
+      const q = by[st.map(s => s.col).sort().join('')]; if (!q) throw new Error('c3'); q.p = P.slice(); q.st = st; }
+    return c;
+  }
+  function permOdd(c) {
+    const sl = c.c.filter(q => q.st.length > 1), idx = new Map(sl.map((q, i) => [q.p.join(), i]));
+    const to = sl.map(q => idx.get(q.st.map(s => c.centerDir(s.col)).reduce(vadd, [0, 0, 0]).join()));
+    const seen = new Array(sl.length).fill(false); let cyc = 0;
+    for (let i = 0; i < sl.length; i++) if (!seen[i]) { cyc++; let j = i; while (!seen[j]) { seen[j] = true; j = to[j]; } }
+    return (sl.length - cyc) % 2 === 1;
+  }
+  function tr3(m, N) { const r = /^([rludfb])(.*)$/.exec(m); return r ? (N - 1) + r[1].toUpperCase() + 'w' + r[2] : m; }
+
+  function solve(N, scramble, method) {
+    const X = ctx(N), { L, loc, h, locs } = X;
+    const cube = new Cube(N); cube.seq(scramble);
+    let K = new Uint8Array(L);
+    for (const q of cube.c) for (const s of q.st) K[loc(q.p, s.n)] = COLS.indexOf(s.col);
+    const segs = [];
+    const add = (stage, label, moves, alg, extra) => {
+      moves = simplify(moves); if (!moves.length) return;
+      for (const m of moves) K = X.apply(K, X.perm(m));
+      segs.push(Object.assign({ stage, label, moves, alg: alg || null }, extra || {}));
+    };
+    // orientacja (5x5: stałe środki)
+    if (N % 2) { const iu = loc([0, h, 0], [0, 1, 0]), jf = loc([0, 0, h], [0, 0, 1]);
+      if (K[iu] !== 1 || K[jf] !== 2) outer: for (const a of ['', 'x', 'x2', "x'", 'z', "z'"]) for (const b of ['', 'y', 'y2', "y'"]) {
+        const seq = [a, b].filter(Boolean); let T = K; for (const m of seq) T = X.apply(T, X.perm(m));
+        if (T[iu] === 1 && T[jf] === 2) { add(1, 'Obróć całą kostkę: żółty środek do góry, zielony z przodu', seq); break outer; } } }
+    // 1. środki
+    const cd = cenData(X), prot = new Int8Array(cd.C).fill(-1);
+    const cface = ci => locs[cd.cl[ci]].face, ccol = ci => K[cd.cl[ci]];
+    if (N === 5) for (const ci of cd.orbits['0,0,2']) prot[ci] = ccol(ci);
+    const orbKeys = N === 4 ? [['0.5,0.5,1.5', '']] : [['1,1,2', ' – pola narożne'], ['0,1,2', ' – pola boczne']];
+    for (const f of ['D', 'U', 'F', 'R', 'B']) { const tc = COLS.indexOf(FACE_COL[f]), nm = 'Środek ' + COL_PL[FACE_COL[f]];
+      for (const [ok, sub] of orbKeys) { const orb = cd.orbits[ok];
+        const path = cenPath(X, K, orb, f, tc, prot);
+        if (path) add(1, nm + sub + ': wnieś pola ruchami szerokimi', path);
+        else for (let guard = 0; ; guard++) {
+          const t = orb.find(ci => cface(ci) === f && ccol(ci) !== tc); if (t === undefined) break; if (guard > 8) throw new Error('centers');
+          const tab = cenCycles(X); let best = null;
+          for (const s of orb) { if (prot[s] >= 0 || ccol(s) !== tc || cface(s) === f) continue;
+            for (const r of orb) { if (r === s || r === t || prot[r] >= 0 || (cface(r) === f && ccol(r) === tc)) continue;
+              const e = tab.get(ckey(s, t, r)); if (e && (!best || e.seq.length < best.length)) best = e.seq; } }
+          if (!best) throw new Error('no center cycle');
+          add(1, nm + sub + ': komutator – zamiana trzech pól środków', best, best.join(' '));
+        }
+        for (const ci of orb) if (cface(ci) === f) prot[ci] = tc;
+      } }
+    // 2. krawędzie
+    const ed = edgeData(X); let par = 0;
+    for (let it = 0; it < 300 && ed.M(K) < ed.full; it++) {
+      const st = ed.incomplete(K) >= 3 ? sliceStep(X, K) : null;
+      if (st) { add(2, 'Ustaw pasujące części w sąsiednich pionowych krawędziach', st.G);
+        add(2, 'Paruj: przesuń warstwę → podmień gotową krawędź → cofnij warstwę', st.core, st.core.join(' ')); continue; }
+      const seq = cycleStep(X, K);
+      if (seq) { add(2, 'Paruj komutatorem: zamiana trzech części krawędzi', seq, seq.join(' ')); continue; }
+      if (N === 5 && par++ < 3) { const s = ed.slots.find(s => ed.ms(K, s) < 2);
+        add(2, 'Ustaw niesparowaną krawędź z przodu u góry (UF)', setupTo(s.P, [0, 1, 1]));
+        add(2, 'Parzystość krawędzi: zamień miejscami dwa skrzydełka', PAR, PAR, { parity: true }); continue; }
+      throw new Error('edges');
+    }
+    if (ed.M(K) < ed.full) throw new Error('edges2');
+    // 3. jak 3x3
+    const cf = method === 'cfop', solve3 = cf ? solveFridrich : solveLBL, sF = cf ? 2 : 3, sO = cf ? 3 : 4;
+    const run = to => { for (const s of solve3(c3From(X, K), to)) add(s.stage + 2, s.label, s.moves.map(m => tr3(m, N)), s.alg && s.alg.split(' ').map(m => tr3(m, N)).join(' '), { caseName: s.caseName, reps: s.reps }); };
+    run(sF);
+    if (N === 4) { const c = c3From(X, K);
+      if (LL_E.filter(p => c.colorAt(c.at(p), [0, 1, 0]) === 'Y').length % 2) add(sO + 2, 'Parzystość OLL (tylko 4×4): jedna krawędź jest obrócona – napraw algorytmem', PAR, PAR, { parity: true }); }
+    run(sO);
+    if (N === 4 && permOdd(c3From(X, K))) add(sO + 3, 'Parzystość PLL (tylko 4×4): zamień dwie przeciwległe krawędzie', PLLP, PLLP, { parity: true });
+    run(0);
+    const byFace = {}; for (let i = 0; i < L; i++) { const f = locs[i].face; if (byFace[f] === undefined) byFace[f] = K[i]; else if (byFace[f] !== K[i]) throw new Error('big not solved'); }
+    return segs;
+  }
+  return { solve, _ctx: ctx, _wing: wingCycles, _cen: cenCycles };
+})();
+
+// ================= OPISY =================
+const STAGES = {
+  lbl: {
+    1: { t: 'Biały krzyż', goal: 'Ułóż biały krzyż na <b>dolnej</b> ścianie. Boczne kolory białych krawędzi muszą pasować do środków.', tip: 'Etap intuicyjny. Ustaw białą krawędź nad środkiem jej drugiego koloru i sprowadź w dół, nie psując ułożonych. Środki się nie ruszają – wyznaczają kolor ściany.', alg: null },
+    2: { t: 'Białe narożniki', goal: 'Dokończ dolną (białą) warstwę – wstaw 4 białe narożniki.', tip: 'Obróć kostkę (y), by miejsce narożnika było z przodu po prawej na dole. Ustaw narożnik nad nim (U) i powtarzaj algorytm, aż wskoczy (1, 3 lub 5 razy).', alg: "R U R' U'" },
+    3: { t: 'Druga warstwa', goal: 'Wstaw 4 krawędzie środkowej warstwy (bez żółtego).', tip: 'Ustaw krawędź nad środkiem jej bocznego koloru („odwrócone T”). Górny kolor pasuje do prawej ściany → „w prawo”, do lewej → „w lewo”.', alg: "w prawo: U R U' R' U' F' U F<br>w lewo: &nbsp;U' L' U L U F U' F'" },
+    4: { t: 'Żółty krzyż', goal: 'Ułóż żółty krzyż na górze (liczą się żółte naklejki na górnej ścianie).', tip: 'Kropka → „L” → kreska → krzyż. „L” trzymaj z tyłu po lewej, kreskę poziomo.', alg: "F R U R' U' F'" },
+    5: { t: 'Żółte krawędzie', goal: 'Dopasuj boczne kolory krawędzi krzyża do środków.', tip: 'Obracaj górę, by jak najwięcej krawędzi pasowało, wykonaj algorytm, sprawdź znów (maks. 2 razy).', alg: "R U R' U R U2 R'" },
+    6: { t: 'Pozycja narożników', goal: 'Ustaw żółte narożniki na właściwych miejscach (mogą być jeszcze obrócone).', tip: 'Dobrze stojący narożnik trzymaj z przodu po prawej u góry i wykonaj algorytm 1–2 razy.', alg: "U R U' L' U R' U' L" },
+    7: { t: 'Obrót narożników', goal: 'Obróć narożniki – żółty na górze i kostka ułożona!', tip: '<b>Nie obracaj całej kostki!</b> Nieobrócony narożnik z przodu po prawej u góry, powtarzaj algorytm (2 lub 4 razy). Potem tylko U, by podstawić następny. Dół chwilowo się „rozsypie”.', alg: "R' D' R D" }
+  },
+  cfop: {
+    1: { t: 'Krzyż', goal: 'Cały biały krzyż na dole <b>naraz</b> – zawodnicy planują go w czasie inspekcji (zwykle ≤ 8 ruchów).', tip: 'Tu pokazane jest rozwiązanie optymalne. Ćwicz planowanie krzyża w głowie, zanim zaczniesz układać.', alg: null },
+    2: { t: 'F2L – pierwsze dwie warstwy', goal: 'Wstawiaj <b>parę</b> (biały narożnik + pasująca krawędź) jednocześnie – 4 pary kończą dwie warstwy.', tip: 'Obróć kostkę (y), by slot pary był z przodu po prawej, i wykonaj algorytm dla danego ułożenia pary. Gdy element utknie w innym slocie – wyjmij go (R U R’).', alg: null },
+    3: { t: 'OLL – orientacja ostatniej warstwy', goal: 'Jednym algorytmem cała górna ściana żółta. Jest 57 przypadków.', tip: 'Rozpoznaj wzór żółtych naklejek na górze i bokach, ustaw górę (AUF) i wykonaj algorytm. Na początek wystarczy 2-look OLL (najpierw krzyż, potem narożniki).', alg: null },
+    4: { t: 'PLL – permutacja ostatniej warstwy', goal: 'Przestaw elementy górnej warstwy na miejsca. 21 przypadków (np. T, U, J, Y…).', tip: 'Szukaj „świateł” (dwa narożniki tego samego koloru na boku) i pasków. Na końcu jeszcze ruch górą (AUF).', alg: null }
+  },
+  two: {
+    1: { t: 'Pierwsza warstwa', goal: 'Ułóż 4 białe narożniki na dole.', tip: 'Jak na 3×3: miejsce narożnika z przodu po prawej, narożnik nad nim, powtarzaj R U R’ U’.', alg: "R U R' U'" },
+    2: { t: 'Pozycja narożników', goal: 'Ustaw żółte narożniki na swoich miejscach (mogą być obrócone).', tip: 'Dobrze stojący narożnik z przodu po prawej u góry i algorytm 1–2 razy.', alg: "U R U' L' U R' U' L" },
+    3: { t: 'Obrót narożników', goal: 'Żółty na górze – kostka 2×2 ułożona!', tip: 'Nie obracaj kostki. Nieobrócony narożnik z przodu po prawej, R’ D’ R D aż żółty na górze, potem U.', alg: "R' D' R D" }
+  }
+};
+(() => {
+  const pre = 'Kostka zachowuje się już jak 3×3 – obracasz tylko zewnętrzne ściany. ';
+  const c = { t: 'Środki', goal: 'Metoda redukcji, krok 1: ułóż 6 środków – wszystkie pola środkowe każdej ściany w jednym kolorze (biały, żółty, potem boczne).', tip: 'Ruch szeroki (Rw = dwie warstwy naraz) przenosi pola środka między ścianami. Wzór „szeroki → obrót ściany → szeroki z powrotem” wnosi pola bez psucia gotowych środków. Gdy brakuje miejsca, używa się komutatora (8 ruchów), który zamienia tylko trzy pola.', alg: null };
+  const e = { t: 'Parowanie krawędzi', goal: 'Krok 2: połącz części każdej krawędzi w jeden blok (4×4: dwie części, 5×5: środek + dwa skrzydełka).', tip: 'Ustaw pasujące części w sąsiednich pionowych krawędziach na tej samej wysokości i przesuń warstwę (Uw lub Dw) – części się łączą. Zanim cofniesz warstwę, podmień gotową krawędź na niesparowaną (np. R U R’), inaczej cofnięcie ją rozerwie. Końcówkę robi komutator, a na 5×5 czasem algorytm parzystości.', alg: null };
+  const par = { 4: ' <b>Parzystość OLL (4×4):</b> jeśli żółtych krawędzi na górze jest nieparzyście wiele, wykonaj długi algorytm parzystości.', 5: ' <b>Parzystość PLL (4×4):</b> jeśli zostają do zamiany tylko dwie krawędzie, wykonaj 2R2 U2 2R2 Uw2 2R2 Uw2.' };
+  const parC = { 3: par[4], 4: par[5] };
+  for (const [k, src, p] of [['big-lbl', STAGES.lbl, par], ['big-cfop', STAGES.cfop, parC]]) {
+    STAGES[k] = { 1: c, 2: e };
+    for (const i in src) STAGES[k][+i + 2] = Object.assign({}, src[i], { tip: pre + src[i].tip + (p[i] || '') });
+  }
+})();
+const FACE_PL = { R: 'prawa', L: 'lewa', U: 'górna', D: 'dolna', F: 'przednia', B: 'tylna' };
+function describe(m) {
+  const sp = /^(\d*)([URFDLBurfdlbMESxyz])(w?)(2'|2|'|)$/.exec(m); if (!sp) return '';
+  const f = sp[2], suf = sp[4], dir = suf === "'" ? 'przeciwnie do zegara' : suf ? 'o 180°' : 'zgodnie z zegarem';
+  if ('xyz'.includes(f)) return 'obrót całej kostki jak ' + { x: 'R', y: 'U', z: 'F' }[f] + ' – ' + dir;
+  if ('MES'.includes(f)) return { M: 'środkowa warstwa (jak L)', E: 'środkowa pozioma (jak D)', S: 'środkowa przednia (jak F)' }[f] + ' – ' + dir;
+  const F = f.toUpperCase(), wide = sp[3] || f !== F;
+  const k = wide ? (sp[1] || 2) + ' warstwy: ' : sp[1] ? sp[1] + '. warstwa: ' : '';
+  const simple = { R: ['przód do góry', 'przód w dół'], L: ['przód w dół', 'przód do góry'], U: ['przód ucieka w lewo', 'przód ucieka w prawo'], D: ['przód jedzie w prawo', 'przód jedzie w lewo'] }[F];
+  return k + FACE_PL[F] + ' – ' + (simple && suf !== '2' && suf !== "2'" ? simple[suf === "'" ? 1 : 0] : dir);
+}
+const HEX = { W: 0xf4f4f4, Y: 0xffd500, G: 0x00a651, B: 0x0a5bd6, R: 0xd81e24, O: 0xff7a00 };
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+
+// ================= WIDOK 3D =================
+const Viewer = (() => {
+  const view = $('view');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0x0f1115);
+  view.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.55); dl.position.set(5, 8, 6); scene.add(dl);
+  const dl2 = new THREE.DirectionalLight(0xffffff, 0.45); dl2.position.set(-3, -8, 5); scene.add(dl2);
+  const world = new THREE.Group(); scene.add(world);
+  const root = new THREE.Group(); world.add(root);
+  const bodyGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96), bodyMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+  function roundedSq(s, r) { const sh = new THREE.Shape(), h = s / 2;
+    sh.moveTo(-h + r, -h); sh.lineTo(h - r, -h); sh.quadraticCurveTo(h, -h, h, -h + r); sh.lineTo(h, h - r); sh.quadraticCurveTo(h, h, h - r, h);
+    sh.lineTo(-h + r, h); sh.quadraticCurveTo(-h, h, -h, h - r); sh.lineTo(-h, -h + r); sh.quadraticCurveTo(-h, -h, -h + r, -h); return new THREE.ShapeGeometry(sh); }
+  const stGeo = roundedSq(0.84, 0.12);
+  const mats = {}; for (const k in HEX) mats[k] = new THREE.MeshLambertMaterial({ color: HEX[k], side: THREE.DoubleSide });
+  let meshes = [], N = 0, anim = null;
+  const labelGroup = new THREE.Group(); world.add(labelGroup);
+  function makeLabel(txt, pos) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const x = cv.getContext('2d'); x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = 'bold 84px system-ui,sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 64, 68);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: true, transparent: true }));
+    sp.position.set(...pos); sp.scale.set(0.55, 0.55, 0.55); labelGroup.add(sp);
+  }
+  makeLabel('U', [0, 2.35, 0]); makeLabel('D', [0, -2.35, 0]); makeLabel('F', [0, 0, 2.35]); makeLabel('B', [0, 0, -2.35]); makeLabel('R', [2.35, 0, 0]); makeLabel('L', [-2.35, 0, 0]);
+  function build(cube) {
+    cancel();
+    for (const g of meshes) root.remove(g);
+    meshes = []; N = cube.N;
+    const fresh = new Cube(N);
+    for (const q of fresh.c) {
+      const g = new THREE.Group(); g.add(new THREE.Mesh(bodyGeo, bodyMat));
+      for (const s of q.st) { const m = new THREE.Mesh(stGeo, mats[s.col]); const n = new THREE.Vector3(...s.n);
+        m.position.copy(n.clone().multiplyScalar(0.485)); m.lookAt(n.clone().multiplyScalar(2)); g.add(m); }
+      root.add(g); meshes[q.id] = g;
+    }
+    root.scale.setScalar(3 / N);
+  }
+  function sync(cube) {
+    if (cube.N !== N) build(cube);
+    for (const q of cube.c) { const g = meshes[q.id]; g.position.set(q.p[0], q.p[1], q.p[2]);
+      g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...q.m[0]), new THREE.Vector3(...q.m[1]), new THREE.Vector3(...q.m[2]))); }
+  }
+  function cancel() {
+    if (!anim) return; const a = anim; anim = null;
+    while (a.pivot.children.length) root.attach(a.pivot.children[0]); root.remove(a.pivot);
+  }
+  function animate(cube, m, dur, done) {
+    cancel(); if (cube.N !== N) build(cube);
+    const sp = moveSpec(cube.N, m); const s = sp.t === -1 ? -sp.s : sp.s, ang = s * (Math.PI / 2) * (sp.t === 2 ? 2 : 1);
+    const pivot = new THREE.Group(); root.add(pivot);
+    for (const q of cube.c) if (!sp.layers || sp.layers.includes(q.p[sp.axis])) pivot.attach(meshes[q.id]);
+    const ax = new THREE.Vector3(sp.axis === 0 ? 1 : 0, sp.axis === 1 ? 1 : 0, sp.axis === 2 ? 1 : 0);
+    anim = { pivot, ax, ang, t0: performance.now(), dur: dur * (sp.t === 2 ? 1.45 : 1), cube, m, done };
+  }
+  const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  // kamera
+  let theta = 0.62, phi = 1.02, dist = 11.5, targetPhi = 1.02, autoCam = true, drag = null, lastTap = 0;
+  view.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; view.setPointerCapture(e.pointerId);
+    const t = Date.now(); if (t - lastTap < 300) { theta = 0.62; autoCam = true; } else autoCam = false; lastTap = t; });
+  const qTmp = new THREE.Quaternion(), vTmp = new THREE.Vector3(), qId = new THREE.Quaternion();
+  view.addEventListener('pointermove', e => { if (!drag) return;
+    // swobodny obrót 360° wokół osi ekranu (bez ograniczeń)
+    world.quaternion.premultiply(qTmp.setFromAxisAngle(vTmp.setFromMatrixColumn(camera.matrixWorld, 1).normalize(), (e.clientX - drag.x) * 0.01));
+    world.quaternion.premultiply(qTmp.setFromAxisAngle(vTmp.setFromMatrixColumn(camera.matrixWorld, 0).normalize(), (e.clientY - drag.y) * 0.01));
+    drag = { x: e.clientX, y: e.clientY }; });
+  view.addEventListener('pointerup', () => drag = null); view.addEventListener('pointercancel', () => drag = null);
+  function resize() { const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h;
+    camera.fov = w < h ? 40 : 34; dist = w < h ? 8.8 : (h < 300 ? 7.4 : (w < 600 ? 9.8 : 11.5)); camera.updateProjectionMatrix(); }
+  addEventListener('resize', resize); new ResizeObserver(resize).observe(view);
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (anim) {
+      const k = Math.min(1, (now - anim.t0) / anim.dur);
+      anim.pivot.quaternion.setFromAxisAngle(anim.ax, anim.ang * ease(k));
+      if (k >= 1) { const a = anim; cancel(); a.cube.move(a.m); sync(a.cube); a.done && a.done(); }
+    }
+    labelGroup.visible = $('optLabels').checked;
+    if (autoCam && !drag) { phi += (targetPhi - phi) * 0.06; world.quaternion.slerp(qId, 0.1); }
+    camera.position.set(dist * Math.sin(phi) * Math.sin(theta), dist * Math.cos(phi), dist * Math.sin(phi) * Math.cos(theta)); camera.lookAt(0, 0, 0);
+    renderer.render(scene, camera);
+  }
+  resize(); requestAnimationFrame(tick);
+  return { sync, animate, cancel, busy: () => !!anim, setPhi(p, force) { if (targetPhi !== p || force) autoCam = true; targetPhi = p; } };
+})();
+function showBig(m, d) { $('bmM').textContent = m || ''; $('bmD').textContent = d || ''; }
+
+// ================= ZAKŁADKI =================
+let TAB = 'learn';
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+function setTab(t) {
+  if (Timer.isActive()) return;
+  TAB = t; Viewer.cancel(); Learn.pause();
+  document.body.className = 'tab-' + t + (document.body.classList.contains('mini') ? ' mini' : '');
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.mode').forEach(m => m.classList.toggle('on', m.id === 'm-' + t));
+  $('barLearn').style.display = t === 'learn' && Learn.solvable() ? '' : 'none';
+  $('barTask').style.display = t === 'task' ? '' : 'none';
+  $('barAlg').style.display = t === 'algs' ? '' : 'none';
+  ({ learn: Learn, timer: Timer, task: Task, algs: Algs })[t].show();
+  store.set('tab', t);
+}
+function sizeSeg(el, cur, cb) {
+  el.innerHTML = [2, 3, 4, 5].map(n => `<button data-n="${n}" class="${n === cur ? 'on' : ''}">${n}×${n}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(+b.dataset.n); };
+}
+function confirmDlg(txt, yes) { $('dlgTxt').textContent = txt; $('dlg').classList.add('on'); $('dlgNo').onclick = () => $('dlg').classList.remove('on'); $('dlgYes').onclick = () => { $('dlg').classList.remove('on'); yes(); }; }
+function makePad(el, moves, onMove) {
+  el.innerHTML = moves.map(m => `<button data-m="${m}" class="${/^[xyz]/.test(m) ? 'r' : ''}">${m}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (b) onMove(b.dataset.m); };
+}
+function padMoves(faces) { const out = []; for (const sfx of ['', "'", '2']) for (const f of faces) out.push(f + sfx); return out; }
+
+// ================= NAUKA =================
+const Learn = (() => {
+  let N = store.get('lN', 3), method = store.get('lMethod', 'lbl');
+  let scramble = [], startCube, cube, segs = [], flat = [], pos = 0, playing = false, waitUntil = 0, freeMoves = [];
+  const kind = () => N === 2 ? 'two' : N === 3 ? method : 'big-' + method;
+  let failed = false, loading = false, tok = 0;
+  const solvable = () => !failed;
+  sizeSeg($('lSize'), N, n => { N = n; store.set('lN', N); newScramble(); });
+  $('lMethod').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; method = b.dataset.m; store.set('lMethod', method); updMethodSeg(); load(scramble); };
+  function updMethodSeg() { $('lMethod').querySelectorAll('button').forEach(b => { b.classList.toggle('on', N >= 3 ? b.dataset.m === method : b.dataset.m === 'lbl'); b.disabled = N < 3; }); }
+  function newScramble() { load(randomScramble(N)); }
+  function load(scr) {
+    pause(); Viewer.cancel(); scramble = scr; updMethodSeg(); failed = false;
+    startCube = new Cube(N); startCube.seq(scramble);
+    $('lScr').textContent = scramble.length ? scramble.join(' ') : '(ułożona)';
+    const my = ++tok;
+    const go = () => {
+      if (my !== tok) return;
+      try { segs = N === 2 ? solve2x2(scramble) : N === 3 ? (method === 'cfop' ? solveFridrich(startCube) : solveLBL(startCube)) : Big.solve(N, scramble, method); }
+      catch (e) { failed = true; }
+      loading = false; layout();
+    };
+    if (N >= 4) { loading = true; cube = startCube.clone(); if (TAB === 'learn') Viewer.sync(cube);
+      $('learnSolve').style.display = ''; $('learnFree').style.display = 'none';
+      $('chips').innerHTML = ''; $('stageCard').innerHTML = '<h2>⏳ Obliczam rozwiązanie…</h2><p>Kostka ' + N + '×' + N + ' – to potrwa chwilę.</p>';
+      $('segLabel').textContent = ''; $('segMoves').innerHTML = ''; $('cnt').textContent = ''; showBig('', '');
+      setTimeout(go, 60); }
+    else go();
+  }
+  function layout() {
+    const sv = solvable();
+    $('learnSolve').style.display = sv ? '' : 'none'; $('learnFree').style.display = sv ? 'none' : '';
+    $('solCard').style.display = sv ? '' : 'none'; $('bRestart').style.display = sv ? '' : 'none';
+    if (TAB === 'learn') $('barLearn').style.display = sv ? '' : 'none';
+    if (sv) {
+      flat = []; segs.forEach((s, i) => { s.start = flat.length; s.moves.forEach((m, j) => flat.push({ m, seg: i, j })); });
+      buildSolution(); jumpTo(0);
+    } else { freeMoves = []; cube = startCube.clone(); if (TAB === 'learn') Viewer.sync(cube); renderFree(); showBig('', ''); Viewer.setPhi(1.02); }
+  }
+  function jumpTo(p) {
+    if (loading) return;
+    Viewer.cancel(); pos = Math.max(0, Math.min(flat.length, p));
+    cube = startCube.clone(); for (let i = 0; i < pos; i++) cube.move(flat[i].m);
+    if (TAB === 'learn') Viewer.sync(cube); ui();
+  }
+  const curSeg = () => pos < flat.length ? flat[pos].seg : segs.length - 1;
+  const dur = () => { const v = +$('speed').value; return 1400 * Math.pow(0.12 / 1.4, v / 100); };
+  function step(back) {
+    if (Viewer.busy() || loading) return;
+    const m = back ? invMove(flat[pos - 1].m) : flat[pos].m;
+    showBig(back ? m : flat[pos].m, describe(m) + (back ? ' (cofanie)' : ''));
+    Viewer.animate(cube, m, dur(), () => { pos += back ? -1 : 1; ui(true); afterStep(); });
+  }
+  function afterStep() {
+    if (!playing) return;
+    const now = performance.now();
+    if (pos >= flat.length) setPlaying(false);
+    else if (flat[pos].seg !== flat[pos - 1].seg) { if ($('optStop').checked) setPlaying(false); else waitUntil = now + dur() * 1.6 + 250; }
+    else waitUntil = now + dur() * 0.25;
+  }
+  setInterval(() => { if (playing && TAB === 'learn' && !Viewer.busy() && performance.now() >= waitUntil) { if (pos >= flat.length) setPlaying(false); else step(false); } }, 30);
+  function setPlaying(v) { playing = v; waitUntil = 0; $('bPlay').textContent = v ? '❚❚' : '▶'; }
+  function pause() { setPlaying(false); }
+  function ui(keepBig) {
+    if (loading || !solvable()) return;
+    const k = kind(), big = k.startsWith('big'), k3 = big ? k.slice(4) : k; const S = STAGES[k]; const nSt = Object.keys(S).length;
+    const si = curSeg(), seg = segs[si]; const stage = pos >= flat.length ? nSt + 1 : seg.stage;
+    const s3 = big ? stage - 2 : stage;
+    Viewer.setPhi(big && stage <= 2 ? 1.02 : k3 === 'cfop' ? (s3 === 1 ? 2.05 : s3 === 2 ? 1.25 : 1.0) : (k3 === 'two' ? (s3 === 1 ? 2.05 : 1.0) : (s3 <= 2 ? 2.05 : 1.0)));
+    const ch = $('chips'); ch.innerHTML = '';
+    for (let i = 1; i <= nSt; i++) { const d = document.createElement('div'); d.className = 'chip' + (i < stage ? ' done' : i === stage ? ' cur' : ''); d.textContent = i; d.title = S[i].t;
+      d.onclick = () => { pause(); const s = segs.find(x => x.stage >= i); jumpTo(s ? s.start : flat.length); }; ch.appendChild(d); }
+    const sc = $('stageCard');
+    if (stage > nSt) sc.innerHTML = `<h2>🎉 Ułożona!</h2><p>Kostka ${N}×${N} ułożona w <b>${flat.length}</b> ruchach (${(big ? 'redukcja + ' : '') + (k3 === 'cfop' ? 'Fridrich' : 'metoda warstwowa')}). Wylosuj nowe pomieszanie i powtarzaj na prawdziwej kostce.</p>`;
+    else { const st = S[stage]; const alg = big && seg.alg && (stage <= 2 || seg.parity) ? seg.alg : (st.alg || (seg.caseName ? `${seg.caseName}: ${seg.alg}` : (k3 === 'cfop' && s3 === 2 && seg.alg ? seg.alg : null)));
+      sc.innerHTML = `<div class="lbl">Etap ${stage} z ${nSt}</div><h2>${st.t}</h2><p>🎯 ${st.goal}</p>${alg ? `<div class="alg">${alg}</div>` : ''}<p>💡 ${st.tip}</p>`; }
+    const ml = $('segMoves'); ml.innerHTML = '';
+    if (pos >= flat.length) $('segLabel').textContent = 'Koniec – kostka ułożona ✔';
+    else {
+      $('segLabel').textContent = seg.label; const j = pos - seg.start; const grp = seg.alg ? parseSeq(seg.alg).length : 0;
+      seg.moves.forEach((m, i) => { const d = document.createElement('span'); d.className = 'mv' + (i < j ? ' done' : i === j ? ' now' : '') + (/^[xyz]/.test(m) ? ' y' : ''); d.textContent = m;
+        if (grp && seg.reps && i % grp === 0 && i) d.style.marginLeft = '10px'; d.onclick = () => { pause(); jumpTo(seg.start + i); }; ml.appendChild(d); });
+      if (!keepBig || !playing) showBig(flat[pos].m, 'następny: ' + describe(flat[pos].m));
+    }
+    if (pos >= flat.length) showBig('✔', 'ułożona!');
+    $('prog').style.width = (100 * pos / flat.length) + '%'; $('cnt').textContent = `Ruch ${pos} / ${flat.length}`;
+    document.querySelectorAll('#sol .sg').forEach(e => e.classList.toggle('cur', +e.dataset.i === si && pos < flat.length));
+  }
+  function buildSolution() {
+    const el = $('sol'); el.innerHTML = ''; let last = 0; const S = STAGES[kind()];
+    segs.forEach((s, i) => {
+      if (s.stage !== last) { last = s.stage; const h = document.createElement('div'); h.className = 'st'; h.textContent = `${s.stage}. ${S[s.stage].t}`; el.appendChild(h); }
+      const d = document.createElement('div'); d.className = 'sg'; d.dataset.i = i; d.innerHTML = `${s.label}<br><code>${s.moves.join(' ')}</code>`;
+      d.onclick = () => { pause(); jumpTo(s.start); }; el.appendChild(d);
+    });
+  }
+  // tryb swobodny (4x4, 5x5)
+  function renderFree() {
+    const faces = ['R', 'L', 'U', 'D', 'F', 'B'];
+    const list = [...padMoves(faces), ...padMoves(faces.map(f => f + 'w')), ...(N === 5 ? padMoves(faces.map(f => '3' + f + 'w')) : []), ...padMoves(['x', 'y', 'z'])];
+    makePad($('freePad'), list, m => { if (Viewer.busy()) return; freeMoves.push(m); showBig(m, describe(m)); Viewer.animate(cube, m, 260, renderFreeMoves); renderFreeMoves(); });
+    renderFreeMoves();
+  }
+  function renderFreeMoves() { $('freeMoves').innerHTML = freeMoves.slice(-30).map(m => `<span class="mv">${m}</span>`).join('') + (cube && cube.solvedAnyN() && freeMoves.length ? ' <span class="msg good">✔ ułożona!</span>' : ''); }
+  $('fScr').onclick = () => newScramble();
+  $('fReset').onclick = () => { Viewer.cancel(); scramble = []; $('lScr').textContent = '(ułożona)'; startCube = new Cube(N); cube = startCube.clone(); freeMoves = []; Viewer.sync(cube); renderFreeMoves(); };
+  $('fUndo').onclick = () => { if (Viewer.busy() || !freeMoves.length) return; const m = invMove(freeMoves.pop()); Viewer.animate(cube, m, 200, renderFreeMoves); };
+  // przyciski
+  $('bPlay').onclick = () => { if (!solvable() || loading) return; if (pos >= flat.length) jumpTo(0); setPlaying(!playing); };
+  $('bFwd').onclick = () => { pause(); if (pos < flat.length) step(false); };
+  $('bBack').onclick = () => { pause(); if (pos > 0) step(true); };
+  $('bNextSeg').onclick = () => { pause(); if (Viewer.busy() || loading) return; const s = segs[curSeg() + 1]; jumpTo(s ? s.start : flat.length); };
+  $('bPrevSeg').onclick = () => { pause(); if (Viewer.busy() || loading) return; const si = curSeg(), s = segs[si];
+    if (pos >= flat.length) jumpTo(segs[segs.length - 1].start); else if (pos > s.start) jumpTo(s.start); else if (si > 0) jumpTo(segs[si - 1].start); };
+  $('bNew').onclick = () => newScramble();
+  $('bRestart').onclick = () => { pause(); jumpTo(0); };
+  $('bCustom').onclick = () => {
+    const mv = parseSeq($('custom').value.replace(/[’`´′]/g, "'"));
+    if (!mv.length || !mv.every(m => moveSpec(N, m) && !/^[xyz]/.test(m))) { $('lMsg').textContent = 'Nieprawidłowa notacja dla kostki ' + N + '×' + N + '.'; return; }
+    $('lMsg').textContent = ''; load(mv);
+  };
+  addEventListener('keydown', e => { if (TAB !== 'learn' || e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); $('bPlay').click(); } if (e.key === 'ArrowRight') $('bFwd').click(); if (e.key === 'ArrowLeft') $('bBack').click(); });
+  return { init() { newScramble(); }, show() { if (cube) Viewer.sync(cube); if (loading) return; if (solvable()) ui(); else { showBig('', ''); Viewer.setPhi(1.02); } }, pause, solvable };
+})();
+
+// ================= TIMER =================
+const Timer = (() => {
+  let N = store.get('tN', 3), scramble = [], cube, times = [];
+  let state = 'idle', holdT = null, t0 = 0, insp0 = 0, raf = 0, justStopped = false, inspPen = 0;
+  sizeSeg($('tSize'), N, n => { if (isActive()) return; N = n; store.set('tN', N); loadTimes(); newScr(); });
+  $('tInsp').checked = store.get('tInsp', true); $('tInsp').onchange = () => store.set('tInsp', $('tInsp').checked);
+  function loadTimes() { times = store.get('times' + N, []); renderTimes(); }
+  function newScr() { scramble = randomScramble(N); $('tScr').textContent = scramble.join(' '); cube = new Cube(N); cube.seq(scramble); if (TAB === 'timer') Viewer.sync(cube); }
+  const fmt = ms => { if (ms === Infinity) return 'DNF'; const s = ms / 1000; if (s < 60) return s.toFixed(2); const m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(2).padStart(5, '0'); };
+  const val = t => t.pen === 'DNF' ? Infinity : t.t + (t.pen || 0);
+  const fmtT = t => t.pen === 'DNF' ? 'DNF' : fmt(val(t)) + (t.pen ? '+' : '');
+  function aoN(n) { if (times.length < n) return null; const v = times.slice(-n).map(val).sort((a, b) => a - b); const mid = v.slice(1, -1); if (mid.includes(Infinity)) return Infinity; return mid.reduce((a, b) => a + b, 0) / mid.length; }
+  function renderTimes() {
+    const vals = times.map(val), fin = vals.filter(v => v !== Infinity);
+    $('sBest').textContent = fin.length ? fmt(Math.min(...fin)) : '–';
+    const a5 = aoN(5), a12 = aoN(12); $('sAo5').textContent = a5 === null ? '–' : fmt(a5); $('sAo12').textContent = a12 === null ? '–' : fmt(a12);
+    $('sMean').textContent = fin.length ? fmt(fin.reduce((a, b) => a + b, 0) / fin.length) : '–';
+    $('tList').innerHTML = times.map((t, i) => ({ t, i })).reverse().slice(0, 50).map(({ t, i }) =>
+      `<div class="tr"><span class="n">${i + 1}.</span><span class="v">${fmtT(t)}</span>` +
+      `<button data-a="p2" data-i="${i}" class="${t.pen === 2000 ? 'on' : ''}">+2</button><button data-a="dnf" data-i="${i}" class="${t.pen === 'DNF' ? 'on' : ''}">DNF</button>` +
+      `<button data-a="scr" data-i="${i}">🔀</button><button data-a="del" data-i="${i}">✕</button></div>`).join('') || '<div class="note">Brak czasów – ułóż pierwszą kostkę!</div>';
+  }
+  $('tList').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i, t = times[i];
+    if (b.dataset.a === 'p2') t.pen = t.pen === 2000 ? 0 : 2000; if (b.dataset.a === 'dnf') t.pen = t.pen === 'DNF' ? 0 : 'DNF';
+    if (b.dataset.a === 'del') { confirmDlg('Usunąć czas ' + fmtT(t) + '?', () => { times.splice(i, 1); save(); }); return; }
+    if (b.dataset.a === 'scr') { confirmDlg('Pomieszanie: ' + t.scr, () => { }); return; }
+    save(); };
+  function save() { store.set('times' + N, times); renderTimes(); }
+  $('tClear').onclick = () => confirmDlg('Wyczyścić wszystkie czasy dla ' + N + '×' + N + '?', () => { times = []; save(); });
+  $('tNew').onclick = () => { if (!isActive()) newScr(); };
+  function setCls(c) { for (const el of [$('tZone'), $('tOverlay')]) { el.classList.remove('tred', 'tgreen'); if (c) el.classList.add(c); } }
+  function overlay(on, hint) { $('tOverlay').classList.toggle('on', on); $('ovH').textContent = hint || ''; }
+  function down() {
+    if (state === 'running') { stop(); justStopped = true; return; }
+    if (state === 'idle' || state === 'inspect') {
+      state = state === 'idle' ? 'arming' : 'inspArming'; setCls('tred');
+      holdT = setTimeout(() => { state = state === 'arming' ? 'ready' : 'inspReady'; setCls('tgreen'); }, 450);
+    }
+  }
+  function up() {
+    clearTimeout(holdT);
+    if (justStopped) { justStopped = false; return; }
+    if (state === 'ready') { $('tInsp').checked ? startInsp() : start(); }
+    else if (state === 'inspReady') start();
+    else if (state === 'arming') { state = 'idle'; setCls(''); }
+    else if (state === 'inspArming') { state = 'inspect'; setCls(''); }
+  }
+  function startInsp() { state = 'inspect'; setCls(''); insp0 = performance.now(); overlay(true, 'Inspekcja – obejrzyj kostkę. Przytrzymaj ekran i puść, by zacząć układać.'); loop(); }
+  function start() { if (state === 'inspReady' || state === 'inspArming') { const e = (performance.now() - insp0) / 1000; inspPen = e > 17 ? 'DNF' : e > 15 ? 2000 : 0; } else inspPen = 0;
+    state = 'running'; setCls(''); t0 = performance.now(); overlay(true, 'Stuknij w dowolne miejsce, aby zatrzymać'); loop(); }
+  function stop() {
+    const t = Math.round(performance.now() - t0); state = 'idle'; cancelAnimationFrame(raf); overlay(false); setCls('');
+    times.push({ t, pen: inspPen, scr: scramble.join(' '), n: N, d: Date.now() }); save();
+    $('tTime').textContent = inspPen === 'DNF' ? 'DNF' : fmt(t + (inspPen || 0)) + (inspPen ? '+' : '');
+    newScr();
+  }
+  function loop() {
+    cancelAnimationFrame(raf);
+    const f = () => {
+      if (state === 'running') { const s = fmt(performance.now() - t0); $('ovT').textContent = s; $('tTime').textContent = s; }
+      else if (state === 'inspect' || state === 'inspArming' || state === 'inspReady') { const e = (performance.now() - insp0) / 1000; $('ovT').textContent = e < 15 ? String(Math.ceil(15 - e)) : e < 17 ? '+2' : 'DNF'; }
+      else return;
+      raf = requestAnimationFrame(f);
+    }; f();
+  }
+  for (const el of [$('tZone'), $('tOverlay')]) {
+    el.addEventListener('pointerdown', e => { e.preventDefault(); down(); });
+    el.addEventListener('pointerup', e => { e.preventDefault(); up(); });
+    el.addEventListener('pointercancel', () => { clearTimeout(holdT); if (state === 'arming' || state === 'ready') { state = 'idle'; setCls(''); } });
+  }
+  addEventListener('keydown', e => { if (TAB !== 'timer' || e.target.tagName === 'INPUT' || e.repeat) return; if (e.key === ' ' || (state === 'running')) { e.preventDefault(); down(); } });
+  addEventListener('keyup', e => { if (TAB !== 'timer' || e.target.tagName === 'INPUT') return; if (e.key === ' ' || justStopped) { e.preventDefault(); up(); } });
+  function isActive() { return state === 'running' || state === 'inspect' || state === 'inspArming' || state === 'inspReady'; }
+  return { init() { loadTimes(); newScr(); }, show() { Viewer.sync(cube); Viewer.setPhi(1.02); showBig('', ''); }, isActive };
+})();
+
+// ================= ZADANIA =================
+const Task = (() => {
+  const U = [0, 1, 0];
+  const rnd = n => Math.floor(Math.random() * n);
+  const pick = a => a[rnd(a.length)];
+  const uEdges = c => { const F = frameOf(c); return LL_E.map(l => c.at(toWorld(F, l))); };
+  const uCorners = c => { const F = frameOf(c); return LL_C.map(l => c.at(toWorld(F, l))); };
+  const yUp = (c, q) => eq(q.st.find(s => s.col === 'Y').n, frameOf(c).u);
+  const G = {
+    f2l: c => f2lOk(c),
+    yCross: c => f2lOk(c) && uEdges(c).every(q => yUp(c, q)),
+    yEdges: c => G.yCross(c) && uEdges(c).every(q => c.pieceOk(q)),
+    cornPos: c => G.yEdges(c) && uCorners(c).every(q => { const want = q.p.map((x, i) => { const n = [0, 0, 0]; n[i] = x; return c.center(n); }).sort().join(''); return q.st.map(s => s.col).sort().join('') === want; }),
+    solved: c => c.solved(),
+    oll: c => ollDone(c),
+    cross: c => ['G', 'O', 'B', 'R'].every(x => c.pieceOk(c.find(['W', x])))
+  };
+  const tw = ALG.twist;
+  const CATS = [
+    { id: 'mid', name: 'LBL: druga warstwa', goal: 'Wstaw krawędź do środkowej warstwy (pierwsze dwie warstwy ułożone).', g: 'f2l', gen() { const r = rnd(2), a = rnd(4); return { title: 'Krawędź do środkowej warstwy', ref: [U_NAMES[a], ...parseSeq(r ? ALG.midR : ALG.midL)] }; } },
+    { id: 'ycross', name: 'LBL: żółty krzyż', goal: 'Ułóż żółty krzyż na górze (dwie dolne warstwy muszą zostać).', g: 'yCross', gen() { const n = 1 + rnd(2); const ref = []; for (let i = 0; i < n; i++) ref.push(U_NAMES[rnd(4)], ...parseSeq(ALG.cross)); return { title: n === 1 ? 'Kreska lub „L”' : 'Kropka', ref }; } },
+    { id: 'yedges', name: 'LBL: żółte krawędzie (Sune)', goal: 'Dopasuj krawędzie żółtego krzyża do środków.', g: 'yEdges', gen() { const ref = [U_NAMES[rnd(4)], ...parseSeq(ALG.sune)]; if (rnd(2)) ref.push(U_NAMES[rnd(4)], ...parseSeq(ALG.sune)); ref.push(U_NAMES[rnd(4)]); return { title: 'Zamiana krawędzi', ref }; } },
+    { id: 'cpos', name: 'LBL: pozycja narożników', goal: 'Ustaw żółte narożniki na swoich miejscach (orientacja dowolna).', g: 'cornPos', gen() { const a = rnd(4); const ref = [U_NAMES[a], ...parseSeq(ALG.corn)]; if (rnd(2)) ref.push(...parseSeq(ALG.corn)); ref.push(U_NAMES[(4 - a) % 4]); return { title: 'Cykl narożników', ref }; } },
+    { id: 'twist', name: 'LBL: obrót narożników', goal: 'Obróć narożniki, aż cała kostka będzie ułożona.', g: 'solved', gen() { const T = s => Array(s).fill(parseSeq(tw)).flat(); const v = rnd(2);
+        const ref = v ? [...T(2), U_NAMES[1 + rnd(3)]] : [...T(2), 'U', ...T(2), 'U', ...T(2), 'U2'];
+        if (v) { const a = ref.pop(); ref.push(a, ...T(4), invMove(a)); } return { title: v ? 'Dwa obrócone narożniki' : 'Trzy obrócone narożniki', ref }; } },
+    { id: 'cross', name: 'Fridrich: biały krzyż', goal: 'Ułóż biały krzyż na dole – spróbuj w jak najmniejszej liczbie ruchów.', g: 'cross', gen() { const scr = randomScramble(3); const c = new Cube(); c.seq(scr); return { title: 'Krzyż (optymalnie ' + crossBFS(c).length + ' ruchów)', setupRaw: scr, ref: crossBFS(c) }; } },
+    { id: 'f2l', name: 'Fridrich: F2L', goal: 'Wstaw parę narożnik + krawędź w slot z przodu po prawej.', g: 'f2l', gen() { const keys = Object.keys(F2L_TABLE); const k = pick(keys); const [c, e] = k.split('|');
+        const where = c.startsWith('1,-1,1') ? 'narożnik w slocie' : 'narożnik na górze'; const we = e.startsWith('1,0,1') ? 'krawędź w slocie' : 'krawędź na górze';
+        return { title: 'Para F2L: ' + where + ', ' + we, ref: [U_NAMES[rnd(4)], ...parseSeq(F2L_TABLE[k])] }; } },
+    { id: 'oll', name: 'Fridrich: OLL', goal: 'Jednym algorytmem cała góra żółta (F2L musi zostać).', g: 'oll', gen() { const n = pick(Object.keys(OLL_ALGS)); return { title: 'OLL ' + n, ref: [U_NAMES[rnd(4)], ...parseSeq(OLL_ALGS[n])] }; } },
+    { id: 'pll', name: 'Fridrich: PLL', goal: 'Ułóż całą kostkę (z ostatnim ruchem górą).', g: 'solved', gen() { const n = pick(Object.keys(PLL_ALGS)); return { title: 'PLL ' + n, ref: [U_NAMES[rnd(4)], ...parseSeq(PLL_ALGS[n]), U_NAMES[rnd(4)]] }; } }
+  ];
+  $('kCat').innerHTML = CATS.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  $('kCat').value = store.get('kCat', 'mid');
+  $('kCat').onchange = () => { store.set('kCat', $('kCat').value); newTask(); };
+  let T = null, cube, user = [], refMap, idx = 0, solvedFlag = false, usedHint = false, queue = [], showing = false;
+  const score = store.get('kScore', { solved: 0, clean: 0, streak: 0 });
+  function renderScore() { $('kSolved').textContent = score.solved; $('kClean').textContent = score.clean; $('kStreak').textContent = score.streak; }
+  function newTask() {
+    Viewer.cancel(); queue = []; showing = false;
+    const cat = CATS.find(c => c.id === $('kCat').value);
+    let t;
+    for (let tries = 0; tries < 20; tries++) {
+      t = cat.gen(); t.ref = simplify(t.ref.filter(Boolean));
+      t.setup = t.setupRaw ? t.setupRaw : simplify(invSeq(t.ref));
+      const c = new Cube(); c.seq(t.setup);
+      if (!G[cat.g](c)) break;
+    }
+    T = Object.assign(t, { cat });
+    $('kKind').textContent = cat.name; $('kTitle').textContent = t.title; $('kGoal').textContent = '🎯 ' + cat.goal;
+    $('kSetup').textContent = t.setup.join(' ');
+    reset();
+  }
+  function buildRef() {
+    refMap = new Map(); const c = new Cube(); c.seq(T.setup); refMap.set(c.key(), 0);
+    T.ref.forEach((m, i) => {
+      if (turnsOf(m) === 2) { const b = baseOf(m); for (const half of [b, b + "'"]) { const t = c.clone(); t.move(half); if (!refMap.has(t.key())) refMap.set(t.key(), i + 0.5); } }
+      c.move(m); refMap.set(c.key(), i + 1);
+    });
+  }
+  function reset() {
+    Viewer.cancel(); queue = []; showing = false;
+    cube = new Cube(); cube.seq(T.setup); user = []; idx = 0; solvedFlag = false; usedHint = false;
+    buildRef(); if (TAB === 'task') Viewer.sync(cube);
+    setMsg('', ''); render(); showBig('', '');
+  }
+  function setMsg(t, cls) { $('kMsg').textContent = t; $('kMsg').className = 'msg ' + (cls || ''); }
+  function render() {
+    $('kMoves').innerHTML = user.length ? user.map(u => `<span class="mv ${u.c}">${u.m}</span>`).join('') : '<span class="note">Stuknij ruchy poniżej lub wpisz algorytm.</span>';
+    $('kProg').style.width = (100 * Math.min(1, idx / T.ref.length)) + '%';
+  }
+  function evalMove(m) {
+    const before = cube.key();
+    cube.move(m);
+    const k = cube.key();
+    let c, msg, cls;
+    if (k === before) { c = 'rot'; msg = `${m} – obrót całej kostki (nie zmienia ułożenia).`; cls = ''; }
+    else if (refMap.has(k) && refMap.get(k) > idx) { idx = refMap.get(k); c = 'ok'; msg = `✓ ${m} – dobrze! Zgodnie z algorytmem (${Math.floor(idx)}/${T.ref.length}).`; cls = 'good'; }
+    else if (refMap.has(k)) { idx = refMap.get(k); c = 'off'; msg = `↩ ${m} – wróciłeś do wcześniejszego stanu.`; cls = 'warn'; }
+    else { c = 'off'; msg = `✗ ${m} – ten ruch nie prowadzi drogą wzorcowego algorytmu. Cofnij albo kontynuuj własną drogą.`; cls = 'bad'; idx = idx; }
+    if (G[T.cat.g](cube) && !solvedFlag) {
+      solvedFlag = true; const clean = !usedHint && user.every(u => u.c !== 'off') && c !== 'off';
+      msg = `🎉 Zadanie rozwiązane w ${user.length + 1} ruchach (wzorzec: ${T.ref.length}).` + (c === 'off' || user.some(u => u.c === 'off') ? ' Inną drogą niż wzorzec – ale poprawnie!' : ''); cls = 'good';
+      if (!showing) { score.solved++; if (clean) { score.clean++; score.streak++; } else score.streak = 0; store.set('kScore', score); renderScore(); }
+    }
+    return { c, msg, cls };
+  }
+  function userMove(m, fromShow) {
+    if (!moveSpec(3, m)) return;
+    queue.push({ m, fromShow }); pump();
+  }
+  function pump() {
+    if (Viewer.busy() || !queue.length) return;
+    const { m, fromShow } = queue.shift();
+    const probe = cube.clone(); // ocena na kopii, animacja na kostce
+    const saveIdx = idx, saveSolved = solvedFlag;
+    const real = cube; cube = probe; const r = evalMove(m); cube = real; const newIdx = idx; idx = saveIdx; solvedFlag = saveSolved;
+    showBig(m, describe(m));
+    Viewer.animate(cube, m, fromShow ? 380 : 230, () => {
+      idx = newIdx; if (r.msg.startsWith('🎉')) solvedFlag = true;
+      user.push({ m, c: fromShow ? 'shown' : r.c }); setMsg(r.msg, r.cls); render(); pump();
+    });
+    if (r.msg.startsWith('🎉') && !fromShow) { /* zapis wyniku już zrobiony */ }
+  }
+  makePad($('kPad'), padMoves(['R', 'L', 'U', 'D', 'F', 'B']), m => { if (!showing) userMove(m); });
+  makePad($('kPad2'), padMoves(['M', 'E', 'S', 'r', 'l', 'u', 'd', 'f', 'b', 'x', 'y', 'z']), m => { if (!showing) userMove(m); });
+  $('kCheck').onclick = () => {
+    const mv = parseSeq($('kText').value.replace(/[’`´′]/g, "'"));
+    const bad = mv.filter(m => !moveSpec(3, m)); if (bad.length) { setMsg('Nieznane ruchy: ' + bad.join(' '), 'bad'); return; }
+    $('kText').value = ''; mv.forEach(m => userMove(m));
+  };
+  $('kUndo').onclick = () => { if (Viewer.busy() || !user.length || showing) return; const u = user.pop(); Viewer.animate(cube, invMove(u.m), 200, () => {
+      const k = cube.key(); idx = refMap.has(k) ? refMap.get(k) : idx; solvedFlag = G[T.cat.g](cube); setMsg('Cofnięto ' + u.m, ''); render(); }); };
+  $('kHint').onclick = () => {
+    if (solvedFlag) { setMsg('Zadanie już rozwiązane – weź nowe!', 'good'); return; }
+    usedHint = true; const k = cube.key();
+    if (refMap.has(k)) { const i = Math.ceil(refMap.get(k)); const next = T.ref[i];
+      setMsg(`💡 Następny ruch: ${refMap.get(k) % 1 ? baseOf(T.ref[i - 1]) + ' (dokończ obrót o 180°)' : next}. Cały algorytm: ${T.ref.join(' ')}`, 'warn'); }
+    else { let back = 0; for (let i = user.length - 1; i >= 0; i--) { back++; if (user[i].c === 'ok' || i === 0) break; } setMsg(`💡 Jesteś poza wzorcem – cofnij ${back} ruch(y) albo zacznij od nowa.`, 'warn'); }
+  };
+  $('kShow').onclick = () => { if (Viewer.busy()) return; usedHint = true; reset(); usedHint = true; showing = true; setMsg('Rozwiązanie wzorcowe: ' + T.ref.join(' '), 'warn'); T.ref.forEach(m => queue.push({ m, fromShow: true })); pump(); };
+  $('kReset').onclick = () => { reset(); };
+  $('kAnim').onclick = () => { if (Viewer.busy()) return; Viewer.cancel(); queue = []; cube = new Cube(); Viewer.sync(cube); user = []; render(); setMsg('Mieszanie od ułożonej kostki…', '');
+    let i = 0; const nx = () => { if (i >= T.setup.length) { reset(); setMsg('Gotowe – to jest stan zadania. Twoja kolej!', ''); return; } const m = T.setup[i++]; showBig(m, describe(m)); Viewer.animate(cube, m, 300, nx); }; nx(); };
+  $('kNew').onclick = () => newTask();
+  return { init() { renderScore(); newTask(); }, show() { Viewer.sync(cube); Viewer.setPhi(1.0); render(); } };
+})();
+
+// ================= ALGORYTMY FRIDRICHA =================
+const Algs = (() => {
+  const CSS = { W: '#f4f4f4', Y: '#ffd500', G: '#00a651', B: '#0a5bd6', R: '#d81e24', O: '#ff7a00' };
+  let group = store.get('aGroup', 'oll'), items = [], cur = -1, cube = new Cube(), toks = [], pos = 0, playing = false;
+  function svg(alg, oll) {
+    const c = new Cube(); c.seq(invSeq(alg));
+    const col = (p, n) => { const k = c.colorAt(c.at(p), n); return oll ? (k === 'Y' ? CSS.Y : '#3a3f4b') : CSS[k]; };
+    let s = ''; const r = (x, y, w, h, f) => { s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${f}"/>`; };
+    for (let i = -1; i <= 1; i++) { const o = 8 + (i + 1) * 16;
+      for (let j = -1; j <= 1; j++) r(o, 8 + (j + 1) * 16, 14, 14, col([i, 1, j], [0, 1, 0]));
+      r(o, 1, 14, 5, col([i, 1, -1], [0, 0, -1])); r(o, 58, 14, 5, col([i, 1, 1], [0, 0, 1])); r(1, o, 5, 14, col([-1, 1, i], [-1, 0, 0])); r(58, o, 5, 14, col([1, 1, i], [1, 0, 0])); }
+    return `<svg viewBox="0 0 64 64" width="64" height="64">${s}</svg>`;
+  }
+  function build() {
+    if (group === 'oll') items = Object.entries(OLL_ALGS).map(([n, alg]) => ({ name: 'OLL ' + n, alg, pic: svg(alg, true) }));
+    else if (group === 'pll') items = Object.entries(PLL_ALGS).map(([n, alg]) => ({ name: 'PLL ' + n, alg, pic: svg(alg, false) }));
+    else items = Object.entries(F2L_TABLE).filter(([k]) => { const [c, e] = k.split('|'); return c.startsWith('1,1,1/') || (c.startsWith('1,-1,1/') && (e.startsWith('0,1,1/') || e.startsWith('1,0,1/'))); }).map(([k, alg]) => { const [c, e] = k.split('|'); const cn = c.split('/')[1];
+        const cd = (c.startsWith('1,-1,1') ? 'narożnik w slocie' : 'narożnik na górze') + (cn === '0,1,0' ? ', biały do góry' : cn === '0,-1,0' ? ', biały w dół' : ', biały z boku');
+        return { alg, desc: cd + '; ' + (e.startsWith('1,0,1') ? 'krawędź w slocie' : 'krawędź na górze') }; })
+      .sort((x, y) => x.alg.split(' ').length - y.alg.split(' ').length).map((it, i) => Object.assign(it, { name: 'F2L ' + (i + 1), pic: '' }));
+    $('aInfo').textContent = { oll: '57 przypadków OLL – orientacja ostatniej warstwy (żółte pola = żółte naklejki; paski = żółte na bokach).', pll: '21 przypadków PLL – permutacja ostatniej warstwy (widok z góry, paski = kolory boków).', f2l: items.length + ' ułożeń pary F2L (slot z przodu po prawej). Algorytmy dobrane komputerowo jako najkrótsze.' }[group];
+    $('aList').innerHTML = items.map((it, i) => `<div class="ag" data-i="${i}">${it.pic}<div><b>${it.name}</b>${it.desc ? `<div class="note">${it.desc}</div>` : ''}<code>${it.alg}</code></div></div>`).join('');
+    $('aGroup').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.g === group));
+    select(0);
+  }
+  function select(i) {
+    Viewer.cancel(); playing = false; cur = i; const it = items[i]; toks = parseSeq(it.alg); pos = 0;
+    cube = new Cube(); cube.seq(invSeq(it.alg)); if (TAB === 'algs') Viewer.sync(cube);
+    document.querySelectorAll('#aList .ag').forEach(e => e.classList.toggle('on', +e.dataset.i === i));
+    $('aName').textContent = it.name; render();
+  }
+  function render() {
+    $('aMoves').innerHTML = toks.map((m, i) => `<span class="mv${i < pos ? ' done' : i === pos ? ' now' : ''}${/^[xyz]/.test(m) ? ' y' : ''}">${m}</span>`).join('');
+    $('aPlay').textContent = playing ? '❚❚' : '▶';
+    if (TAB === 'algs') showBig(pos < toks.length ? toks[pos] : '✔', pos < toks.length ? 'następny: ' + describe(toks[pos]) : 'ułożona');
+  }
+  function step() {
+    if (Viewer.busy() || pos >= toks.length) { playing = false; render(); return; }
+    const m = toks[pos]; showBig(m, describe(m));
+    Viewer.animate(cube, m, 420, () => { pos++; if (pos >= toks.length) playing = false; render(); if (playing) setTimeout(() => { if (playing && TAB === 'algs') step(); }, 90); });
+  }
+  $('aGroup').onclick = e => { const b = e.target.closest('button'); if (!b) return; group = b.dataset.g; store.set('aGroup', group); build(); };
+  $('aList').onclick = e => { const d = e.target.closest('.ag'); if (d) select(+d.dataset.i); };
+  $('aPlay').onclick = () => { if (playing) { playing = false; render(); return; } if (pos >= toks.length) select(cur); playing = true; render(); step(); };
+  $('aStep').onclick = () => { playing = false; step(); };
+  $('aReset').onclick = () => select(cur);
+  $('aPrev').onclick = () => select((cur + items.length - 1) % items.length);
+  $('aNext').onclick = () => select((cur + 1) % items.length);
+  return { init() { build(); }, show() { playing = false; Viewer.sync(cube); Viewer.setPhi(group === 'f2l' ? 1.25 : 0.95); render(); } };
+})();
+
+// minimalizacja kostki
+(() => { const set = v => { document.body.classList.toggle('mini', v); $('bMini').textContent = v ? '⤢' : '⤡'; store.set('mini', v); };
+  $('bMini').addEventListener('pointerdown', e => e.stopPropagation());
+  $('bMini').onclick = () => set(!document.body.classList.contains('mini'));
+  window.__mini = () => set(store.get('mini', false)); })();
+
+Learn.init(); Timer.init(); Task.init(); Algs.init();
+setTab(store.get('tab', 'learn'));
+
+__mini();
+
+</script>
+</body>
+</html>
